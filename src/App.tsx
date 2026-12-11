@@ -17,8 +17,9 @@ import { Toaster } from './components/ui/sonner';
 import { useI18n } from './hooks/useI18n';
 import { useFrequencyData } from './hooks/useFrequencyData';
 import { useConvertedOutput } from './hooks/useConvertedOutput';
-import { collectShareGlosses, getOpts, splitLines } from './lib/convert-pipeline';
+import { buildGlossTable, collectShareGlosses, getOpts, splitLines } from './lib/convert-pipeline';
 import {
+  KEYS,
   historyDirection,
   isValidFormat,
   readDirection,
@@ -33,7 +34,7 @@ import {
   writeTabCopy,
   writeUserDictRaw,
 } from './lib/storage';
-import { copyText } from './lib/clipboard';
+import { copyText, toClipboardText } from './lib/clipboard';
 import { buildShareUrl, decodeShareState } from './lib/url-codec';
 import { FORMAT_FILE_INFO, buildBackup, buildDictionaryExport, downloadText, timestamp } from './lib/download';
 import {
@@ -258,17 +259,28 @@ export default function App() {
     writeKeepHyphens(state.keepHyphens);
   }, [state.keepHyphens]);
 
-  // 사용자 사전 영속화 — 읽어 온 값 그대로인 첫 렌더는 건너뛴다
-  const dictLoaded = useRef(false);
+  // 사용자 사전 영속화 — 저장소에서 읽어 온 값 그대로면(첫 렌더, 다른 탭이 저장한 것) 다시 쓰지 않는다
+  const storedDict = useRef(userDict);
   useEffect(() => {
-    if (!dictLoaded.current) {
-      dictLoaded.current = true;
-      return;
-    }
+    if (userDict === storedDict.current) return;
+    storedDict.current = userDict;
     if (!writeUserDictRaw(dictToJSON(userDict))) toast(t('dictSaveFailed'), { duration: 4000 });
     // 사전이 바뀔 때만 저장 (t는 언어 전환으로만 바뀐다)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userDict]);
+
+  // 다른 탭에서 사전을 고치면 그 내용을 받는다 — 받지 않으면 이 탭이 다음에 저장할 때 다른 탭의 항목을 지웠다
+  // (storage 이벤트는 저장한 탭이 아니라 같은 출처의 다른 탭에 온다. key가 null이면 저장소 전체를 비운 것)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== KEYS.userDict) return;
+      const next = dictFromJSON(readUserDictRaw());
+      storedDict.current = next;
+      setUserDict(next);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // y2h 진입 시 빈도 데이터 lazy load. 로드 완료 시 version 증가 → 출력 재계산
   const freqVersion = useFrequencyData(state.direction);
@@ -309,14 +321,15 @@ export default function App() {
   // 히스토리 자동 기록 — 500ms 디바운스 (§2.2). 같은 편집 세션은 한 항목을 갱신한다 (storage.recordHistory)
   const historySession = useRef<number | null>(null);
   const historyTimer = useRef<number | undefined>(undefined);
-  const saveDraftToHistory = () => {
+  const saveDraftToHistory = (commit = false) => {
     historySession.current = recordHistory(
       { text: state.input, opts: { sep: opts.sep, labial: opts.labial }, direction: state.direction },
       historySession.current,
+      commit,
     );
   };
   useEffect(() => {
-    historyTimer.current = window.setTimeout(saveDraftToHistory, 500);
+    historyTimer.current = window.setTimeout(() => saveDraftToHistory(), 500);
     return () => window.clearTimeout(historyTimer.current);
     // saveDraftToHistory는 매 렌더 새로 만들어지지만 결과는 아래 값으로만 정해진다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -326,7 +339,7 @@ export default function App() {
   // 이후의 편집은 새 항목이 되어, 사용한 버전이 히스토리에 그대로 남는다
   const commitHistory = () => {
     window.clearTimeout(historyTimer.current);
-    saveDraftToHistory();
+    saveDraftToHistory(true);
     historySession.current = null;
   };
 
@@ -336,7 +349,14 @@ export default function App() {
     return pending;
   };
 
-  // 메인 복사 버튼: plain + タブ区切り ON일 때만 공백 run → 탭 치환 (§4.2)
+  // 글로스 3행 블록의 표(TSV) — Plain + タブ区切り 복사에서 공백 치환 대신 쓴다 (복사 버튼·출력 전체 선택)
+  const glossTable = () =>
+    buildGlossTable(state.input, opts, state.numbered, state.direction, state.wordOverrides, {
+      enabled: state.glossEnabled,
+      map: state.glosses,
+    });
+
+  // 메인 복사 버튼: plain + タブ区切り ON일 때만 칸을 탭으로 (§4.2, lib/clipboard toClipboardText)
   const handleCopy = () => {
     if (blockWhilePending()) return;
     // 출력이 비면 복사하지 않는다 (다운로드와 같다 — 예전에는 빈 문자열을 복사하고 '복사 완료'를 띄웠다)
@@ -344,8 +364,7 @@ export default function App() {
       toast(t('noCopyContent'), { duration: 2000 });
       return;
     }
-    const raw = output || '';
-    const text = state.format === 'plain' && state.tabCopy ? raw.replace(/[^\S\r\n]+/g, '\t') : raw;
+    const text = toClipboardText(output, state.format, state.tabCopy, glossTable);
     commitHistory();
     void copyText(text).then((ok) => toast(t(ok ? 'copied' : 'copyFailed'), { duration: 2000 }));
   };
@@ -559,6 +578,7 @@ export default function App() {
             pending={pending}
             format={state.format}
             tabCopy={state.tabCopy}
+            glossTable={glossTable}
             onCopied={commitHistory}
             inputAction={state.direction === 'y2h' ? <InputRulesPopover /> : null}
           />

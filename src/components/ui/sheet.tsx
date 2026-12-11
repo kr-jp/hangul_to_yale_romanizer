@@ -13,6 +13,9 @@ function SheetContent({
   side = 'right',
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { side?: 'right' | 'left' }) {
+  // 열 때 포커스가 있던 곳(여는 버튼) — 닫으면 그리로 돌려보낸다. Radix는 SheetTrigger로 열었을 때만 돌려보내는데,
+  // 이 앱의 드로어는 헤더의 일반 버튼으로 열어(open 상태는 App) 닫으면 포커스가 문서 처음(body)으로 갔다
+  const returnFocus = React.useRef<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
@@ -27,8 +30,13 @@ function SheetContent({
         )}
         // 열릴 때 포커스는 패널 자체에 둔다 — 기본값(첫 번째 버튼)이면 히스토리·사전에서 '모두 지우기'에 포커스가 간다
         onOpenAutoFocus={(e) => {
+          returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           e.preventDefault();
           (e.currentTarget as HTMLElement).focus();
+        }}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          returnFocus.current?.focus();
         }}
         {...props}
       >

@@ -1,0 +1,130 @@
+// 복사할 텍스트 (src/lib/clipboard.ts toClipboardText·exampleClipboardText, convert-pipeline.ts buildGlossTable) (2026-12-12)
+// - Plain + タブ区切り ON: 공백 run → 탭, 개행 보존. 다른 형식·OFF면 그대로 (복사 버튼·예문 행 복사·출력 선택 자동복사 공통 —
+//   예전에는 같은 치환식이 세 곳에 복제되어 있었다)
+// - 글로스 3행 블록은 표(TSV)로 직접 만든다. 공백을 탭으로 바꾸면 번호를 켰을 때·가운데 칸이 빈 글로스·공백이 든 글로스에서
+//   행마다 칸 수가 달라져 Word 표·Excel에 붙이면 열이 어긋났다
+// - 글로스가 없으면 예전과 바이트 동일
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { exampleClipboardText, toClipboardText } from '../src/lib/clipboard.ts';
+import { buildFormattedOutput, buildGlossTable } from '../src/lib/convert-pipeline.ts';
+
+const OPTS = { sep: '', labial: true, keepHyphens: false };
+const NO_OVERRIDES = new Map();
+const LINE = '철수가 밥을 먹었다';
+const TOKENS = ['철수가', '밥을', '먹었다'];
+const ROMAS = ['chelswuka', 'papul', 'mekessta'];
+// 예전의 치환식 그대로 (글로스 없는 경로가 바뀌지 않았는지 비교용)
+const legacy = (text) => text.replace(/[^\S\r\n]+/g, '\t');
+const columns = (text) => text.split('\n').map((row) => row.split('\t').length);
+
+// 복사 버튼 (App.tsx handleCopy와 같은 조합)
+function mainCopy(text, glossMap, { numbered = false, tabCopy = true, enabled = true } = {}) {
+  const gloss = { enabled, map: glossMap };
+  const output = buildFormattedOutput(text, OPTS, 'plain', numbered, 'h2y', NO_OVERRIDES, gloss);
+  return toClipboardText(output, 'plain', tabCopy, () =>
+    buildGlossTable(text, OPTS, numbered, 'h2y', NO_OVERRIDES, gloss),
+  );
+}
+const rowCopy = (gloss, { numbered = false, tabCopy = true, format = 'plain' } = {}) =>
+  exampleClipboardText(TOKENS, ROMAS, gloss, format, { numbered, exampleIndex: 2, tabCopy });
+
+describe('toClipboardText', () => {
+  test('개행은 그대로, 공백 run(탭 포함)은 탭 하나', () => {
+    assert.equal(toClipboardText('가 나  다\n라 \t마\n\n바', 'plain', true), '가\t나\t다\n라\t마\n\n바');
+  });
+
+  test('Plain 밖의 형식, タブ区切り OFF면 그대로', () => {
+    for (const f of ['latex', 'markdown', 'gloss']) assert.equal(toClipboardText('가 나', f, true), '가 나');
+    assert.equal(toClipboardText('가 나', 'plain', false), '가 나');
+  });
+
+  test('표가 있으면 표, 없으면(null) 공백 치환 — 표는 Plain + タブ区切り일 때만 만든다', () => {
+    assert.equal(toClipboardText('가 나', 'plain', true, () => 'TABLE'), 'TABLE');
+    assert.equal(toClipboardText('가 나', 'plain', true, () => null), '가\t나');
+    let calls = 0;
+    const table = () => {
+      calls++;
+      return 'TABLE';
+    };
+    assert.equal(toClipboardText('가 나', 'latex', true, table), '가 나');
+    assert.equal(toClipboardText('가 나', 'plain', false, table), '가 나');
+    assert.equal(calls, 0);
+  });
+});
+
+describe('글로스 3행 블록 — 모든 행의 칸 수가 같다 (Plain + タブ区切り)', () => {
+  const cases = [
+    ['번호 켬', ['Cheolsu-NOM', 'rice-ACC', 'eat-PST'], true],
+    ['가운데 칸이 빈 글로스', ['Cheolsu-NOM', '', 'eat-PST'], false],
+    ['공백이 든 글로스', ['Cheolsu-NOM', 'rice ACC', 'eat-PST'], false],
+    ['번호 + 빈 칸 + 공백', ['Cheolsu NOM', '', 'eat-PST'], true],
+  ];
+  for (const [name, cells, numbered] of cases) {
+    const width = numbered ? 4 : 3;
+    test(`복사 버튼 — ${name}`, () => {
+      const text = mainCopy(LINE, new Map([[LINE, cells]]), { numbered });
+      assert.deepEqual(columns(text), [width, width, width]);
+      const rows = text.split('\n').map((r) => r.split('\t').slice(numbered ? 1 : 0));
+      assert.deepEqual(rows, [TOKENS, ROMAS, cells]);
+      if (numbered) assert.match(text, /^\(1\)\t/);
+    });
+    test(`예문 행 복사 — ${name}`, () => {
+      const text = rowCopy(cells, { numbered });
+      assert.deepEqual(columns(text), [width, width, width]);
+      if (numbered) assert.match(text, /^\(3\)\t/); // 번호는 첫 행 (글로스 3행 블록의 Plain 출력과 같은 자리)
+    });
+  }
+
+  test('여러 예문 — 글로스가 없는 예문은 2행, 블록 사이 빈 줄, 번호는 블록 첫 행', () => {
+    const text = '철수가 밥을 먹었다\n영희가 왔다';
+    const glosses = new Map([['철수가 밥을 먹었다', ['Cheolsu-NOM', '', 'eat-PST']]]);
+    assert.equal(
+      mainCopy(text, glosses, { numbered: true }),
+      '(1)\t철수가\t밥을\t먹었다\n\tchelswuka\tpapul\tmekessta\n\tCheolsu-NOM\t\teat-PST\n\n' +
+        '(2)\t영희가\t왔다\n\tyenghuyka\twassta',
+    );
+  });
+});
+
+describe('글로스가 없으면 예전과 같다', () => {
+  test('복사 버튼 — 글로스 없음·글로스 편집 끔·내용 없는 글로스', () => {
+    const output = buildFormattedOutput(LINE, OPTS, 'plain', true, 'h2y', NO_OVERRIDES, { enabled: false, map: new Map() });
+    assert.equal(mainCopy(LINE, new Map(), { numbered: true }), legacy(output));
+    assert.equal(mainCopy(LINE, new Map([[LINE, ['a', 'b', 'c']]]), { numbered: true, enabled: false }), legacy(output));
+    assert.equal(mainCopy(LINE, new Map([[LINE, ['', ' ', '']]]), { numbered: true }), legacy(output));
+  });
+
+  test('예문 행 복사 — 번호는 예전처럼 둘째 줄 앞', () => {
+    assert.equal(rowCopy(undefined, { numbered: true }), '철수가\t밥을\t먹었다\n(3)\tchelswuka\tpapul\tmekessta');
+    assert.equal(rowCopy(['', '', ''], { numbered: true }), '철수가\t밥을\t먹었다\n(3)\tchelswuka\tpapul\tmekessta');
+  });
+
+  test('한 낱말 글로스를 모두 채우고 번호 없음 — 표와 공백 치환 결과가 같다', () => {
+    const cells = ['Cheolsu-NOM', 'rice-ACC', 'eat-PST'];
+    const glossed = buildFormattedOutput(LINE, OPTS, 'plain', false, 'h2y', NO_OVERRIDES, {
+      enabled: true,
+      map: new Map([[LINE, cells]]),
+    });
+    assert.equal(mainCopy(LINE, new Map([[LINE, cells]])), legacy(glossed));
+  });
+
+  test('タブ区切り OFF·Plain 밖의 형식은 출력 그대로', () => {
+    const cells = ['Cheolsu-NOM', '', 'eat-PST'];
+    const gloss = { enabled: true, map: new Map([[LINE, cells]]) };
+    const output = buildFormattedOutput(LINE, OPTS, 'plain', true, 'h2y', NO_OVERRIDES, gloss);
+    assert.equal(mainCopy(LINE, gloss.map, { numbered: true, tabCopy: false }), output);
+    assert.equal(rowCopy(cells, { numbered: true, tabCopy: false }), '(3) 철수가 밥을 먹었다\nchelswuka papul mekessta\nCheolsu-NOM  eat-PST');
+    assert.match(rowCopy(cells, { format: 'latex' }), /^\\begin\{exe\}/);
+  });
+});
+
+describe('buildGlossTable', () => {
+  test('글로스가 붙은 예문이 없으면 null', () => {
+    const map = new Map([[LINE, ['a', 'b', 'c']]]);
+    assert.equal(buildGlossTable(LINE, OPTS, false, 'h2y', NO_OVERRIDES, { enabled: false, map }), null);
+    assert.equal(buildGlossTable(LINE, OPTS, false, 'h2y', NO_OVERRIDES, { enabled: true, map: new Map() }), null);
+    assert.equal(buildGlossTable('다른 문장', OPTS, false, 'h2y', NO_OVERRIDES, { enabled: true, map }), null);
+    assert.equal(buildGlossTable('  ', OPTS, false, 'h2y', NO_OVERRIDES, { enabled: true, map }), null);
+  });
+});

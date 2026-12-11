@@ -55,9 +55,11 @@ function InterlinearPanel({
   editor,
 }: InterlinearPanelProps) {
   const { t } = useI18n();
-  const [showAll, setShowAll] = useState(false);
+  // '모두 표시'로 펼친 줄 수 — 그보다 INITIAL_BLOCKS줄 많은 데까지 그린다. 펼친 문서에 이어 쓰는 줄은 계속 보이고,
+  // 훨씬 큰 입력(다른 파일)이 들어오면 다시 앞쪽만 그린다 (예전에는 한 번 펼치면 이후의 모든 입력을 전부 그려 몇 초씩 멈췄다)
+  const [expanded, setExpanded] = useState(0);
 
-  const hidden = showAll ? 0 : Math.max(0, lines.length - INITIAL_BLOCKS);
+  const hidden = Math.max(0, lines.length - (expanded + INITIAL_BLOCKS));
   // 빈도 데이터 로드(freqVersion) 등 props 외 요인으로 후보가 바뀌므로
   // 의도적으로 useMemo 없이 매 렌더 계산 (원본 updateAll과 동일 타이밍. 후보는 엔진이 캐시).
   // 꺼져 있으면 계산하지 않는다
@@ -144,7 +146,7 @@ function InterlinearPanel({
       {visible && hidden > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 px-3 text-sm text-muted-foreground">
           <span>{t('interlinearTruncated').replace('{n}', String(hidden))}</span>
-          <Button variant="outline" onClick={() => setShowAll(true)}>
+          <Button variant="outline" onClick={() => setExpanded(lines.length)}>
             {t('showAll')}
           </Button>
         </div>

@@ -131,6 +131,12 @@ function coreText(c: YaleCandidate, info: TokenInfo): string {
   return c.hangul.slice(start, Math.max(start, end));
 }
 
+// 후보 창이 열릴 때 입력 칸에 채우는 값 — 지금 쓰이는 결과를 구간별로 '-'로 이은 형태
+// (사전 문자열을 그대로 쓴 경우처럼 구간별 출력이 없으면 본체 그대로)
+function prefillOf(cur: YaleCandidate, info: TokenInfo): string {
+  return cur.parts && cur.parts.length === info.segments.length ? cur.parts.join('-') : coreText(cur, info);
+}
+
 // 후보 창에서 후보를 고르면 입력 칸에 넣을 값 — 구간별 출력을 '-'로 이은 형태
 export const candidateText = (c: YaleCandidate) => (c.parts ? c.parts.join('-') : c.hangul);
 
@@ -199,7 +205,7 @@ export function describeToken(token: string, opts: ConvertOpts): TokenEditInfo |
   const start = info.prefix.length + info.lead.length;
   return {
     yale: token.slice(start, token.length - info.suffix.length - info.tail.length),
-    prefill: cur.parts && cur.parts.length === info.segments.length ? cur.parts.join('-') : coreText(cur, info),
+    prefill: prefillOf(cur, info),
     hits: hitsFor(info, opts.dict),
   };
 }
@@ -239,6 +245,9 @@ export function planCorrection(token: string, value: string, opts: ConvertOpts):
   if (head && text.startsWith(head)) text = text.slice(head.length);
   if (foot && text.endsWith(foot) && text.length > foot.length) text = text.slice(0, -foot.length);
   if (!isValidValue(text)) return null;
+  // 입력 칸에 채워 둔 값(지금 쓰이는 결과) 그대로면 바뀐 것이 없다. 아래에서 구간에 맞춰 나누면 다른 값처럼 보여,
+  // 고치지 않고 Enter·적용만 눌러도 전체 일치 '아픈'이 구간 일치 aphu → 아프로 바뀌거나 항목이 지워졌다
+  if (text === prefillOf(cur, info) || text === coreText(cur, info)) return plan('none');
 
   const split = text.split('-');
   const parts =
