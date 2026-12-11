@@ -96,6 +96,22 @@ export function collectShareGlosses(
   return out;
 }
 
+// 글로스 3행 블록의 표(TSV) — Plain + タブ区切り 복사용 (lib/clipboard toClipboardText의 table).
+// buildFormattedOutput의 글로스 분기와 같은 예문을 TSV 형식으로. 글로스가 붙은 예문이 없으면 null
+export function buildGlossTable(
+  text: string,
+  opts: ConvertOpts,
+  numbered: boolean,
+  direction: Direction,
+  overrides: ReadonlyMap<string, string>,
+  gloss: { enabled: boolean; map: ReadonlyMap<string, string[]> },
+): string | null {
+  if (!text || !text.trim() || !gloss.enabled || gloss.map.size === 0) return null;
+  const src = text.normalize('NFC');
+  const glossed = attachGlosses(buildExamples(src, opts, direction, overrides), splitLines(src), gloss.map);
+  return hasAnyGloss(glossed) ? formatGlossedOutput(glossed, 'gloss', { numbered }) : null;
+}
+
 // 형식별 출력 텍스트 생성
 // gloss: 글로스 3행 (Stage 5 기능 2). enabled=출력 게이트, map은 줄 텍스트(trim) 키 (§2.2)
 export function buildFormattedOutput(

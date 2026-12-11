@@ -140,10 +140,33 @@ export function loadHistory(): HistoryItem[] {
   try {
     const parsed = JSON.parse(getItem(KEYS.history) || '[]') as unknown;
     // 손상된 저장값(비배열 JSON)이 .sort 크래시로 이어지지 않게 방어
-    return Array.isArray(parsed) ? (parsed as HistoryItem[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((raw) => {
+      const item = normalizeHistoryItem(raw);
+      return item ? [item] : [];
+    });
   } catch {
     return [];
   }
+}
+
+// 저장된 항목 하나를 앱이 쓰는 형태로. 앱은 형식이 다른 항목을 만들지 않지만(확장 프로그램·손으로 고친 저장값),
+// 하나라도 있으면 정렬·태그 집계·기록 드로어에서 예외가 나 앱이 뜨지 않았고 오류 화면의 다시 불러오기로도 돌아오지 않았다.
+// id(숫자)·text(문자열)가 없으면 버리고, 나머지는 빠진 값을 기본값으로 채운다 (키 순서는 recordHistory가 만드는 것과 같게)
+function normalizeHistoryItem(raw: unknown): HistoryItem | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const h = raw as Record<string, unknown>;
+  if (typeof h.id !== 'number' || !Number.isFinite(h.id) || typeof h.text !== 'string') return null;
+  const opts = (h.opts && typeof h.opts === 'object' ? h.opts : {}) as Record<string, unknown>;
+  return {
+    id: h.id,
+    text: h.text,
+    opts: { sep: typeof opts.sep === 'string' ? opts.sep : '', labial: opts.labial !== false },
+    ...(h.direction === 'h2y' || h.direction === 'y2h' ? { direction: h.direction } : {}),
+    ts: typeof h.ts === 'string' ? h.ts : '',
+    pinned: h.pinned === true,
+    tags: Array.isArray(h.tags) ? h.tags.filter((t): t is string => typeof t === 'string') : [],
+  };
 }
 
 // 저장 실패(용량 초과 등) 시 고정하지 않은 가장 오래된 항목부터 줄여 재시도
@@ -177,25 +200,32 @@ export interface HistoryDraft {
 // 입력 기록 — 같은 편집 세션의 기록은 새 항목을 만들지 않고 그 항목을 갱신한다
 // ('철수가', '철수가 학교에'처럼 타이핑 도중의 상태가 따로따로 쌓이던 문제 수정).
 // sessionId = 이 세션에서 마지막으로 기록한 항목 id(없으면 null). 반환값을 다음 호출에 넘긴다.
-// 세션은 결과를 사용한 시점(복사·다운로드·공유·방향 전환 등)에 호출 측이 null로 끊는다
-export function recordHistory(draft: HistoryDraft, sessionId: number | null): number | null {
+// 세션은 결과를 사용한 시점(복사·다운로드·공유·방향 전환 등)에 호출 측이 null로 끊는다.
+// commit = 결과를 사용한 시점의 기록 — 그때의 텍스트·옵션이 그대로 남아야 한다
+export function recordHistory(draft: HistoryDraft, sessionId: number | null, commit = false): number | null {
   const text = (draft.text || '').trim();
   if (!text) return null; // 입력을 비우면 세션 종료
   if (text.length > HIST_TEXT_MAX) return sessionId;
   const opts: HistoryOpts = { sep: draft.opts.sep, labial: draft.opts.labial };
+  const optsKey = JSON.stringify(opts);
   const now = Date.now();
   let hist = loadHistory();
   // id는 생성 시각이자 식별자 — 같은 밀리초에 두 항목이 생겨도 겹치지 않게
   let id = Math.max(now, hist.reduce((m, h) => Math.max(m, h.id), 0) + 1);
   const session = sessionId === null ? undefined : hist.find((h) => h.id === sessionId);
-  if (session && continuesSession(session, text, draft.direction, now)) {
-    // 뒤에서부터 지우는 중이면 긴 쪽(직전 기록)을 남긴다
-    if (session.text.startsWith(text)) return session.id;
-    hist = hist.filter((h) => h !== session);
-    id = session.id;
+  const continued = !!session && continuesSession(session, text, draft.direction, now);
+  if (session && continued) {
+    if (session.text.startsWith(text) && JSON.stringify(session.opts) === optsKey) {
+      // 뒤에서부터 지우는 중이면 긴 쪽(직전 기록)을 남긴다. 그 상태로 결과를 사용했으면(복사 등) 사용한 짧은 쪽도
+      // 새 항목으로 남긴다 — 예전에는 긴 쪽만 남아 실제로 복사한 텍스트가 기록에 없었다
+      if (!commit || session.text === text) return session.id;
+    } else {
+      // 옵션만 바꾼 것도 갱신한다 — 예전에는 텍스트가 같으면 바꾸기 전 옵션이 남아, 복원하면 다른 표기가 나왔다
+      hist = hist.filter((h) => h !== session);
+      id = session.id;
+    }
   }
   // 같은 텍스트·옵션·방향의 기존 항목은 하나로 합치되 핀·태그는 이어받는다
-  const optsKey = JSON.stringify(opts);
   const same = (h: HistoryItem) =>
     h.text === text && historyDirection(h) === draft.direction && JSON.stringify(h.opts) === optsKey;
   const existing = hist.find(same);
@@ -215,7 +245,9 @@ export function recordHistory(draft: HistoryDraft, sessionId: number | null): nu
   // 비pinned만 50개 초과분 꼬리 제거 (pinned는 상한 면제)
   while (others.length > HIST_MAX) others.pop();
   saveHistory([...pinned, ...others].sort(byPinThenNewest));
-  return item.id;
+  // 세션을 잇지 않고 기존 항목과 합쳤으면(기록에서 복원, 방향을 바꿨다 돌아옴, 같은 문장을 다시 입력) 세션을 시작하지 않는다 —
+  // 그 항목에서 세션이 이어지면 다음 편집이 원래 기록을 덮어써 지웠다. 다음 편집은 새 항목이 된다
+  return existing && !continued ? null : item.id;
 }
 
 // 세션 항목을 이어서 갱신해도 되는가 — 사용자가 고정·태그한 항목은 건드리지 않고,

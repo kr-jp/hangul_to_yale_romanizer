@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { useI18n } from '@/hooks/useI18n';
-import { copyText } from '@/lib/clipboard';
+import { copyText, toClipboardText } from '@/lib/clipboard';
 import { cn } from '@/lib/utils';
 import type { Direction, OutputFormat } from '@/lib/types';
 
@@ -32,6 +32,8 @@ interface IOPanelsProps {
   pending?: boolean; // 대량 입력을 Worker가 변환하는 중 (출력은 직전 결과)
   format: OutputFormat;
   tabCopy: boolean; // タブ区切り — 출력 선택 자동복사의 탭 치환 여부
+  // 글로스 3행 블록의 표(TSV) — 출력 전체를 골랐을 때 공백 치환 대신 쓴다 (복사 버튼과 같은 결과)
+  glossTable?(): string | null;
   onCopied?(): void; // 자동복사 시 호출 (히스토리 확정용)
   inputAction?: ReactNode; // 입력 라벨 줄 오른쪽 끝의 도움말 버튼 (y2h의 입력 규칙)
 }
@@ -50,6 +52,7 @@ export default function IOPanels({
   pending = false,
   format,
   tabCopy,
+  glossTable,
   onCopied,
   inputAction,
 }: IOPanelsProps) {
@@ -89,8 +92,11 @@ export default function IOPanels({
     setDragOver(false);
   }
 
-  // drop: 첫 파일만. 5MB 초과 → fileTooLarge, 텍스트가 아니면 fileNotText
+  // drop: 첫 파일만. 5MB 초과 → fileTooLarge, 텍스트가 아니면 fileNotText.
+  // 파일이 아닌 드롭(다른 곳에서 끌어온 글자)은 브라우저 기본 동작(입력란에 삽입)에 맡긴다 — handleDragOver·창 전체 차단과
+  // 같은 조건. 예전에는 무조건 막아 글자를 끌어다 놓아도 아무 일도 없었다
   async function handleDrop(e: React.DragEvent<HTMLElement>) {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     setDragOver(false);
     const file = e.dataTransfer?.files?.[0];
@@ -109,7 +115,9 @@ export default function IOPanels({
     reader.readAsText(file);
   }
 
-  // 출력 textarea 전용 — Plain + タブ区切り ON일 때만 공백 run → 탭 치환 (개행 제외)
+  // 출력 textarea 전용 — Plain + タブ区切り ON일 때만 칸을 탭으로 (lib/clipboard toClipboardText).
+  // 전체를 골랐으면 복사 버튼과 같게 글로스 3행 블록은 표로 만든다. 일부만 골랐으면 구조를 알 수 없어 공백 치환
+  // (변환 중이면 보이는 것은 직전 결과라 지금 입력으로 만든 표와 다를 수 있어 공백 치환)
   function autoCopySelected(el: HTMLTextAreaElement) {
     window.clearTimeout(autoCopyTimer.current);
     autoCopyTimer.current = window.setTimeout(() => {
@@ -117,7 +125,7 @@ export default function IOPanels({
       const e = el.selectionEnd;
       const sel = e > s ? el.value.slice(s, e) : '';
       if (!sel) return;
-      const text = format === 'plain' && tabCopy ? sel.replace(/[^\S\r\n]+/g, '\t') : sel;
+      const text = toClipboardText(sel, format, tabCopy, sel === el.value && !pending ? glossTable : undefined);
       onCopied?.();
       void copyText(text).then((ok) => toast(t(ok ? 'copied' : 'copyFailed'), { duration: 2000 }));
     }, 10);

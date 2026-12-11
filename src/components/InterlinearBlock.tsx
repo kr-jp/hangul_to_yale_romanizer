@@ -1,5 +1,6 @@
 // 인터리니어 블록 — 윗줄 원문 토큰, 아랫줄 변환 (설계 문서 §4.4)
-// 행 클릭 = formatSingleGlossedExample 결과 복사(Plain + タブ区切り ON이면 공백→탭, 글로스 없으면 내부 위임으로 현행과 바이트 동일).
+// 행 클릭 = formatSingleGlossedExample 결과 복사(Plain + タブ区切り ON이면 공백→탭, 글로스가 있으면 표(TSV)로 직접 만든다 —
+// lib/clipboard exampleClipboardText. 글로스 없으면 내부 위임으로 현행과 바이트 동일).
 // y2h 아랫줄 어절은 WordPopover로 후보 선택·직접 입력(사용자 사전) — 클릭이 행 복사로 버블되지 않게 차단.
 // 글로스 모드(Stage 5 §2.1): 어절-컬럼 레이아웃 + 어절별 글로스 input. off면 현행 2행 그대로.
 import { Fragment } from 'react';
@@ -8,9 +9,8 @@ import { toast } from 'sonner';
 import WordPopover from './WordPopover';
 import { Button } from './ui/button';
 import { useI18n } from '@/hooks/useI18n';
-import { copyText } from '@/lib/clipboard';
+import { copyText, exampleClipboardText } from '@/lib/clipboard';
 import { cn } from '@/lib/utils';
-import { formatSingleGlossedExample } from '@/lib/gloss-format.js';
 import { isEditableToken } from '@/lib/user-dict';
 import type { OutputFormat, WordEditor, YaleCandidate } from '@/lib/types';
 
@@ -52,13 +52,13 @@ export default function InterlinearBlock({
   const { t } = useI18n();
 
   // 행 클릭 = 현재 형식으로 단일 예문 복사.
-  // タブ区切り ON이면 Plain에서 공백 run → 탭 치환 — 메인 복사 버튼과 동일 규칙 (2026-06-12 통일)
+  // タブ区切り ON이면 Plain에서 칸을 탭으로 — 메인 복사 버튼과 동일 규칙 (2026-06-12 통일, lib/clipboard)
   const handleCopy = () => {
-    const raw = formatSingleGlossedExample(tokens, romas, glossEnabled ? gloss : undefined, format, {
+    const text = exampleClipboardText(tokens, romas, glossEnabled ? gloss : undefined, format, {
       numbered,
       exampleIndex: index,
+      tabCopy,
     });
-    const text = format === 'plain' && tabCopy ? raw.replace(/[^\S\r\n]+/g, '\t') : raw;
     onCopied?.();
     void copyText(text).then((ok) => toast(t(ok ? 'copied' : 'copyFailed'), { duration: 2000 }));
   };
