@@ -1,6 +1,7 @@
 // 렌더링 중 예외로 화면 전체가 비는 것을 막는 최상위 경계.
 // i18n Provider 바깥에서도 동작해야 하므로 문구는 일·한 병기로 하드코딩
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Button } from './ui/button';
 
 interface ErrorBoundaryState {
   error: Error | null;
@@ -28,19 +29,19 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, Er
     if (!this.state.error) return this.props.children;
     return (
       <div className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-        <p className="text-base font-semibold">エラーが発生しました / 오류가 발생했습니다</p>
+        <p className="text-md font-semibold">エラーが発生しました / 오류가 발생했습니다</p>
+        {/* 안내문 줄바꿈은 wrap-prose 하나로 (index.css) — 언어별 규칙이 걸리도록 덩이마다 lang을 단다 */}
         <p className="text-sm text-muted-foreground">
-          ページを再読み込みしてください。共有URLから開いた場合は、URLが壊れている可能性があります。
-          <br />
-          페이지를 다시 불러와 주세요. 공유 URL로 열었다면 URL이 손상되었을 수 있습니다.
+          <span lang="ja" className="wrap-prose block">
+            ページを再読み込みしてください。共有URLから開いた場合は、URLが壊れている可能性があります。
+          </span>
+          <span lang="ko" className="wrap-prose block">
+            페이지를 다시 불러와 주세요. 공유 URL로 열었다면 URL이 손상되었을 수 있습니다.
+          </span>
         </p>
-        <button
-          type="button"
-          onClick={this.reset}
-          className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
-        >
+        <Button type="button" onClick={this.reset}>
           再読み込み / 다시 불러오기
-        </button>
+        </Button>
       </div>
     );
   }

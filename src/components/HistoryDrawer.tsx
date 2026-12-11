@@ -60,16 +60,9 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
       <SheetContent side="right" aria-describedby={undefined}>
         <SheetHeader>
           <SheetTitle>{t('ttlHist')}</SheetTitle>
-          <div className="flex items-center gap-1">
-            {items.length > 0 && (
-              <Button variant={confirmClear ? 'destructive' : 'ghost'} size="sm" onClick={handleClear}>
-                {confirmClear ? t('confirmClearHist') : t('clearHist')}
-              </Button>
-            )}
-            <SheetCloseButton aria-label={t('closeHist')} />
-          </div>
+          <SheetCloseButton aria-label={t('closeHist')} />
         </SheetHeader>
-        <div className="space-y-2 border-b border-border px-4 py-3">
+        <div className="space-y-3 border-b border-border px-4 py-3">
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -77,7 +70,7 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
             aria-label={t('histSearchPlaceholder')}
           />
           {allTags.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex flex-wrap items-center gap-2">
               {allTags.map((tag) => (
                 <button
                   key={tag}
@@ -88,10 +81,11 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
                   }}
                   aria-pressed={tag === activeTag}
                   className={cn(
-                    'inline-flex items-center rounded-md border px-1.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    // 구분자 칩과 같은 문법: 선택 = 잉크 선 + 옅은 틴트 (채우지 않는다)
+                    'inline-flex h-8 items-center rounded-md border px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                     tag === activeTag
-                      ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                      : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                      ? 'border-primary bg-secondary text-foreground'
+                      : 'border-input text-muted-foreground hover:bg-accent hover:text-foreground',
                   )}
                 >
                   {tag}
@@ -100,11 +94,11 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
             </div>
           )}
         </div>
-        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+        <div className="flex-1 divide-y divide-border overflow-y-auto px-4">
           {items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('emptyHist')}</p>
+            <p className="py-3 text-sm text-muted-foreground">{t('emptyHist')}</p>
           ) : filtered.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('noMatch')}</p>
+            <p className="py-3 text-sm text-muted-foreground">{t('noMatch')}</p>
           ) : (
             filtered.map((item) => (
               <HistoryItemCard
@@ -119,6 +113,18 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
             ))
           )}
         </div>
+        {items.length > 0 && (
+          <div className="flex items-center border-t border-border px-4 py-3">
+            {/* ghost일 때만 버튼 안쪽 여백만큼 당겨 글자를 본문 글줄에 맞춘다(확인 상태는 채운 상자가 글줄에) */}
+            <Button
+              variant={confirmClear ? 'destructive' : 'ghost'}
+              onClick={handleClear}
+              className={confirmClear ? undefined : '-ml-3'}
+            >
+              {confirmClear ? t('confirmClearHist') : t('clearHist')}
+            </Button>
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );

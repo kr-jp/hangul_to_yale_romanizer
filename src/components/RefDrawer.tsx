@@ -48,25 +48,33 @@ export default function RefDrawer({ open, onOpenChange }: RefDrawerProps) {
           <SheetTitle>{t('ttlRef')}</SheetTitle>
           <SheetCloseButton aria-label={t('closeRef')} />
         </SheetHeader>
-        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
-          {sections.map((section) => (
+        <div className="flex-1 space-y-6 overflow-y-auto px-4 py-4">
+          {sections.map((section, i) => (
             <div key={section.title}>
-              <div className="mb-2 text-sm font-semibold">{section.title}</div>
-              <div className="grid grid-cols-5 gap-1.5">
+              {/* refNote(ㅇ 생략)는 초성 소제목 옆 주석 */}
+              <div className="mb-2 flex items-baseline gap-2">
+                <div className="text-sm font-semibold">{section.title}</div>
+                {i === 0 && <p className="text-xs text-muted-foreground">{t('refNote')}</p>}
+              </div>
+              {/* 괘선 표: 바깥 왼쪽·위 선 + 칸마다 오른쪽·아래 선.
+                  마지막 행의 남는 자리는 빈 칸으로 채워 표의 바깥선을 사각형으로 닫는다(장식이라 aria-hidden) */}
+              <div className="grid grid-cols-5 border-l border-t border-border">
                 {section.entries.map(([j, y]) => (
                   <div
                     key={j}
                     title={`${j} → ${y}`}
-                    className="flex flex-col items-center rounded-md border border-border bg-card px-2 py-1.5"
+                    className="flex items-baseline justify-between border-b border-r border-border px-2 py-1"
                   >
-                    <span className="text-[15px] leading-tight">{j}</span>
-                    <small className="font-mono text-xs text-muted-foreground">{y}</small>
+                    <span className="text-md">{j}</span>
+                    <span className="font-mono text-md text-foreground">{y}</span>
                   </div>
+                ))}
+                {Array.from({ length: (5 - (section.entries.length % 5)) % 5 }, (_, k) => (
+                  <div key={`empty-${k}`} aria-hidden className="border-b border-r border-border" />
                 ))}
               </div>
             </div>
           ))}
-          <p className="text-sm text-muted-foreground">{t('refNote')}</p>
         </div>
       </SheetContent>
     </Sheet>
