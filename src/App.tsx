@@ -3,8 +3,10 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import Header from './components/Header';
+import DirectionToggle from './components/DirectionToggle';
 import IOPanels from './components/IOPanels';
-import OptionRow from './components/OptionRow';
+import ConvertOptions from './components/ConvertOptions';
+import InputRulesPopover from './components/InputRulesPopover';
 import ActionBar from './components/ActionBar';
 import Footer from './components/Footer';
 import InterlinearPanel from './components/InterlinearPanel';
@@ -301,7 +303,7 @@ export default function App() {
   });
 
   const lines = useMemo(() => splitLines(state.input), [state.input]);
-  // 인터리니어는 지연 렌더 — 입력이 많아도 카드 재렌더가 타이핑을 막지 않는다 (React가 중단·재개)
+  // 인터리니어는 지연 렌더 — 입력이 많아도 행 재렌더가 타이핑을 막지 않는다 (React가 중단·재개)
   const deferredLines = useDeferredValue(lines);
 
   // 히스토리 자동 기록 — 500ms 디바운스 (§2.2). 같은 편집 세션은 한 항목을 갱신한다 (storage.recordHistory)
@@ -434,7 +436,7 @@ export default function App() {
     setHistOpen(false);
   };
 
-  // 인터리니어(메모화)에 넘기는 콜백은 참조를 고정 — 입력이 바뀔 때마다 카드 전체가 다시 그려지지 않게
+  // 인터리니어(메모화)에 넘기는 콜백은 참조를 고정 — 입력이 바뀔 때마다 행 전체가 다시 그려지지 않게
   const commitRef = useRef(commitHistory);
   useEffect(() => {
     commitRef.current = commitHistory;
@@ -518,18 +520,37 @@ export default function App() {
     dispatch({ type: 'SET_DIRECTION', value: d });
   };
 
+  // 스위치 변경 — 툴바(변환)·내보내기 바(출력)·나란히 보기 머리 줄(보기) 세 곳에서 쓴다.
+  // 나란히 보기(메모화)에도 넘기므로 참조를 고정
+  const setOption = useCallback(
+    (patch: Extract<AppAction, { type: 'SET_OPTION' }>['patch']) => dispatch({ type: 'SET_OPTION', patch }),
+    [],
+  );
+
   return (
     <div className="flex min-h-screen flex-col">
       <Header
         direction={state.direction}
-        onDirectionChange={handleDirectionChange}
         onOpenHistory={() => setHistOpen(true)}
         onOpenRef={() => setRefOpen(true)}
         dictCount={dictSize(userDict)}
         onOpenDict={() => setDictOpen(true)}
       />
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-6 md:py-8">
-        <section className="space-y-5 rounded-xl border border-border bg-card p-4 shadow-sm md:p-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:py-8">
+        {/* 작업대 — 페이지에서 테두리로 감싼 유일한 물체: 툴바(어떻게 변환할지) / 입출력 / 내보내기 바(무엇을 내보낼지) */}
+        <section className="rounded-lg border border-input">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2">
+            <DirectionToggle value={state.direction} onChange={handleDirectionChange} />
+            <div aria-hidden className="hidden h-5 w-px bg-border md:block" />
+            <ConvertOptions
+              direction={state.direction}
+              labial={state.labial}
+              sepEnabled={state.sepEnabled}
+              sepChar={state.sepChar}
+              keepHyphens={state.keepHyphens}
+              onChange={setOption}
+            />
+          </div>
           <IOPanels
             direction={state.direction}
             input={state.input}
@@ -539,22 +560,14 @@ export default function App() {
             format={state.format}
             tabCopy={state.tabCopy}
             onCopied={commitHistory}
-          />
-          <OptionRow
-            direction={state.direction}
-            labial={state.labial}
-            interlinear={state.interlinear}
-            numbered={state.numbered}
-            sepEnabled={state.sepEnabled}
-            sepChar={state.sepChar}
-            glossEnabled={state.glossEnabled}
-            tabCopy={state.tabCopy}
-            keepHyphens={state.keepHyphens}
-            onChange={(patch) => dispatch({ type: 'SET_OPTION', patch })}
+            inputAction={state.direction === 'y2h' ? <InputRulesPopover /> : null}
           />
           <ActionBar
             format={state.format}
+            numbered={state.numbered}
+            tabCopy={state.tabCopy}
             onFormatChange={(f) => dispatch({ type: 'SET_FORMAT', value: f })}
+            onOptionChange={setOption}
             onCopy={handleCopy}
             onDownload={handleDownload}
             onBackup={handleBackup}
@@ -575,6 +588,7 @@ export default function App() {
           dataVersion={freqVersion}
           onCopied={onCardCopied}
           onGlossChange={onGlossChange}
+          onOptionChange={setOption}
           editor={state.direction === 'y2h' ? wordEditor : null}
         />
       </main>

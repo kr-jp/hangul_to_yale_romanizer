@@ -1,7 +1,9 @@
-// 액션 바 — 복사(primary)·다운로드(outline)·백업(ghost+tooltip)·형식 칩·URL 공유(우측 정렬)
+// 내보내기 바 — 무엇을 내보낼지: 형식 세그먼트 + 출력 스위치(예문 번호·탭 구분) / 동작(URL 공유·백업 | 다운로드·복사)
 // Stage 3에서는 복사·형식 칩만 동작. 다운로드/백업/공유 핸들러는 Stage 4C에서 구현 (설계 문서 §1, §7)
-import { ArchiveIcon, CopyIcon, DownloadIcon, ShareIcon } from 'lucide-react';
+import { CopyIcon } from 'lucide-react';
 import { Button } from './ui/button';
+import { Label } from './ui/label';
+import { Switch } from './ui/switch';
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { useI18n } from '@/hooks/useI18n';
@@ -18,7 +20,10 @@ const FORMAT_ITEMS: ReadonlyArray<{ value: OutputFormat; label: string }> = [
 
 interface ActionBarProps {
   format: OutputFormat;
+  numbered: boolean;
+  tabCopy: boolean;
   onFormatChange(f: OutputFormat): void;
+  onOptionChange(patch: Partial<{ numbered: boolean; tabCopy: boolean }>): void;
   onCopy(): void;
   onDownload(): void;
   onBackup(): void;
@@ -27,7 +32,10 @@ interface ActionBarProps {
 
 export default function ActionBar({
   format,
+  numbered,
+  tabCopy,
   onFormatChange,
+  onOptionChange,
   onCopy,
   onDownload,
   onBackup,
@@ -36,34 +44,12 @@ export default function ActionBar({
   const { t } = useI18n();
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {/* L2: 모바일에서 복사·다운로드·백업 3개가 1행에 들어가도록 sm 크기로 축소 */}
-      <Button className="max-md:h-8 max-md:px-3 max-md:text-xs" onClick={onCopy}>
-        <CopyIcon />
-        {t('copyBtn')}
-      </Button>
-      <Button variant="outline" className="max-md:h-8 max-md:px-3 max-md:text-xs" onClick={onDownload}>
-        <DownloadIcon />
-        {t('labelDownload')}
-      </Button>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button variant="ghost" className="max-md:h-8 max-md:px-3 max-md:text-xs" onClick={onBackup}>
-            <ArchiveIcon />
-            {t('labelBackup')}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{t('backupTooltip')}</TooltipContent>
-      </Tooltip>
-      {/* L1: ghost '백업'과 '출력 형식' 캡션의 그룹 경계 구분용 세퍼레이터 */}
-      <div aria-hidden className="h-4 w-px bg-border max-md:hidden" />
-      {/* H3: 390px에서 라벨이 2줄로 꺾이지 않도록 모바일은 라벨 상단 + 칩 풀폭 스택 (stage0 패턴).
-          모바일에서는 맨 아래로 — ja 375px에서는 버튼 3개가 한 줄에 들어가지 않아 백업만, 그 아래 URL 공유만
-          한 줄씩 차지했다. 형식 칩을 내리면 백업과 URL 공유가 같은 줄에 놓인다 */}
-      <div className="flex w-full flex-col items-start gap-1.5 max-md:order-last md:w-auto md:flex-row md:items-center md:gap-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-3 py-2">
+      {/* md 미만: 캡션 + 형식 세그먼트가 한 줄을 다 쓴다 (세그먼트가 남는 폭을 채움) */}
+      <div className="flex items-center gap-2 max-md:w-full">
         <span className="whitespace-nowrap text-sm text-muted-foreground">{t('labelFormat')}</span>
         <ToggleGroup
-          className="max-md:w-full"
+          className="max-md:flex-1"
           type="single"
           value={format}
           onValueChange={(v) => {
@@ -81,11 +67,44 @@ export default function ActionBar({
           ))}
         </ToggleGroup>
       </div>
-      {/* 모바일에서는 백업과 같은 줄에 놓이므로 같은 크기로 */}
-      <Button variant="outline" className="ml-auto max-md:h-8 max-md:px-3 max-md:text-xs" onClick={onShare}>
-        <ShareIcon />
-        {t('labelShare')}
-      </Button>
+      <div className="flex items-center gap-2">
+        <Switch id="optNumbered" checked={numbered} onCheckedChange={(v) => onOptionChange({ numbered: v })} />
+        <Label htmlFor="optNumbered" className="cursor-pointer whitespace-nowrap">
+          {t('labelExampleNum')}
+        </Label>
+      </div>
+      {/* タブ区切り — 복사 시 공백→탭 치환 (기본 ON). OFF면 공백 유지. 영속화 (2026-06-12) */}
+      <div className="flex items-center gap-2">
+        <Switch id="optTabCopy" checked={tabCopy} onCheckedChange={(v) => onOptionChange({ tabCopy: v })} />
+        <Label htmlFor="optTabCopy" className="cursor-pointer whitespace-nowrap">
+          {t('labelTabCopy')}
+        </Label>
+      </div>
+      {/* 동작 — 약한 것에서 강한 것 순으로 놓아 주 버튼이 작업대의 맨 끝(데스크톱은 오른쪽 끝, 모바일은 맨 아래)에 온다.
+          보이는 순서 = DOM 순서 = Tab 순서. 구분선이 이 무리 안에 있어 줄이 바뀌어도 함께 움직인다.
+          아이콘은 주 버튼에만 — 나머지 셋은 글자만이라야 ja 라벨로도 한 줄(1024px 이상)·모바일 3칸에 들어간다.
+          md 미만: URL 공유·백업·다운로드가 3칸(셋 다 같은 외곽선), 그 아래 복사가 풀폭 한 줄 */}
+      <div className="ml-auto flex items-center gap-2 max-md:ml-0 max-md:grid max-md:w-full max-md:grid-cols-3">
+        <Button variant="ghost" className="px-2 max-md:border max-md:border-input" onClick={onShare}>
+          {t('labelShare')}
+        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" className="px-2 max-md:border max-md:border-input" onClick={onBackup}>
+              {t('labelBackup')}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t('backupTooltip')}</TooltipContent>
+        </Tooltip>
+        <div aria-hidden className="h-4 w-px bg-border max-md:hidden" />
+        <Button variant="outline" className="max-md:px-2" onClick={onDownload}>
+          {t('labelDownload')}
+        </Button>
+        <Button className="max-md:col-span-3 max-md:h-10" onClick={onCopy}>
+          <CopyIcon />
+          {t('copyBtn')}
+        </Button>
+      </div>
     </div>
   );
 }

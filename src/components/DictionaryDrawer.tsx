@@ -2,7 +2,7 @@
 // '모두 지우기'는 히스토리와 같은 2단계 확인 (한 번 누르면 확인 문구로 바뀌고, 4초 안에 다시 눌러야 삭제)
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { XIcon } from 'lucide-react';
+import { ArrowRight, ChevronRight, XIcon } from 'lucide-react';
 import { Sheet, SheetCloseButton, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -118,20 +118,23 @@ export default function DictionaryDrawer({
       <SheetContent side="right" aria-describedby={undefined}>
         <SheetHeader>
           <SheetTitle>{t('ttlDict')}</SheetTitle>
-          <div className="flex items-center gap-1">
-            {total > 0 && (
-              <Button variant={confirmClear ? 'destructive' : 'ghost'} size="sm" onClick={handleClear}>
-                {confirmClear ? t('confirmClearHist') : t('dictClear')}
-              </Button>
-            )}
-            <SheetCloseButton aria-label={t('closeDict')} />
-          </div>
+          <SheetCloseButton aria-label={t('closeDict')} />
         </SheetHeader>
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
-          <p className="text-xs leading-relaxed text-muted-foreground">{t('dictIntro')}</p>
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+          <div className="space-y-1">
+            <p className="wrap-prose text-sm text-muted-foreground">{t('dictIntro')}</p>
+            {/* 브라우저 기본 삼각형 대신 ChevronRight — 열리면 90° 회전(모션 없이) */}
+            <details className="group text-sm">
+              <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                <ChevronRight aria-hidden className="size-3.5 group-open:rotate-90" />
+                {t('dictIntroMoreLabel')}
+              </summary>
+              <p className="wrap-prose mt-1 text-muted-foreground">{t('dictIntroMore')}</p>
+            </details>
+          </div>
 
-          <form onSubmit={handleAdd} className="space-y-2 rounded-lg border border-border p-3">
-            <div className="grid grid-cols-2 gap-2">
+          <form onSubmit={handleAdd} className="space-y-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Input
                 value={yale}
                 onChange={(e) => {
@@ -165,35 +168,37 @@ export default function DictionaryDrawer({
                 onValueChange={(v) => v && setScopeChoice(v as DictScope)}
                 aria-label={t('dictScopeLabel')}
               >
-                <ToggleGroupItem value="segment" disabled={keyHasSeparator} className="h-7 px-2.5 text-xs">
+                <ToggleGroupItem value="segment" disabled={keyHasSeparator}>
                   {t('dictScopeSegment')}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="whole" className="h-7 px-2.5 text-xs">
+                <ToggleGroupItem value="whole">
                   {t('dictScopeWhole')}
                 </ToggleGroupItem>
               </ToggleGroup>
-              <Button type="submit" size="sm">
+              <Button type="submit">
                 {t('dictAdd')}
               </Button>
             </div>
             <ScopeDescription scope={addScope} keys={isValidKey(addScope, typedKey) ? [typedKey] : []} />
             {error && (
-              <p className="text-xs text-destructive">{t(error === 'yale' ? 'dictInvalidYale' : 'dictInvalidHangul')}</p>
+              <p className="wrap-prose text-sm text-destructive">
+                {t(error === 'yale' ? 'dictInvalidYale' : 'dictInvalidHangul')}
+              </p>
             )}
           </form>
 
           {sessionEntries.length > 0 && (
-            <section className="space-y-2 rounded-lg border border-dashed border-border p-3">
+            <section className="space-y-2 border-t border-border pt-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-medium text-muted-foreground">{t('dictSession')}</h3>
-                <Button variant="outline" size="sm" onClick={() => onSaveSession(sessionEntries)}>
+                <h3 className="text-sm font-semibold">{t('dictSession')}</h3>
+                <Button variant="outline" onClick={() => onSaveSession(sessionEntries)}>
                   {t('dictSaveAll')}
                 </Button>
               </div>
-              <ul className="space-y-1">
+              <ul>
                 {sessionEntries.map((e) => (
                   <EntryRow key={`${e.scope}:${e.key}`} entry={e} scopeLabel={scopeLabel(e.scope)} onRemove={() => onRemove(e)}>
-                    <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => onSaveSession([e])}>
+                    <Button variant="ghost" size="xs" className="shrink-0" onClick={() => onSaveSession([e])}>
                       {t('dictSave')}
                     </Button>
                   </EntryRow>
@@ -202,31 +207,44 @@ export default function DictionaryDrawer({
             </section>
           )}
 
-          {entries.length > 0 && (
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('dictSearchPlaceholder')}
-              aria-label={t('dictSearchPlaceholder')}
-            />
-          )}
-          {entries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('dictEmpty')}</p>
-          ) : filtered.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('dictNoMatch')}</p>
-          ) : (
-            <ul className="space-y-1">
-              {filtered.map((e) => (
-                <EntryRow key={`${e.scope}:${e.key}`} entry={e} scopeLabel={scopeLabel(e.scope)} onRemove={() => onRemove(e)} />
-              ))}
-            </ul>
-          )}
+          <div className="space-y-2 border-t border-border pt-4">
+            {entries.length > 0 && (
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('dictSearchPlaceholder')}
+                aria-label={t('dictSearchPlaceholder')}
+              />
+            )}
+            {entries.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('dictEmpty')}</p>
+            ) : filtered.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('dictNoMatch')}</p>
+            ) : (
+              <ul>
+                {filtered.map((e) => (
+                  <EntryRow key={`${e.scope}:${e.key}`} entry={e} scopeLabel={scopeLabel(e.scope)} onRemove={() => onRemove(e)} />
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-3">
-          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+        {/* 아래 바: 왼쪽 '모두 지우기'(2단계 확인), 오른쪽 가져오기·내보내기 */}
+        <div className="flex items-center gap-2 border-t border-border px-4 py-3">
+          {/* ghost일 때만 버튼 안쪽 여백만큼 당겨 글자를 본문 글줄에 맞춘다(확인 상태는 채운 상자가 글줄에) */}
+          {total > 0 && (
+            <Button
+              variant={confirmClear ? 'destructive' : 'ghost'}
+              onClick={handleClear}
+              className={confirmClear ? undefined : '-ml-3'}
+            >
+              {confirmClear ? t('confirmClearHist') : t('dictClear')}
+            </Button>
+          )}
+          <Button variant="outline" className="ml-auto" onClick={() => fileRef.current?.click()}>
             {t('dictImport')}
           </Button>
-          <Button variant="outline" size="sm" onClick={onExport} disabled={entries.length === 0}>
+          <Button variant="outline" onClick={onExport} disabled={entries.length === 0}>
             {t('dictExport')}
           </Button>
           <input
@@ -258,23 +276,31 @@ function EntryRow({
 }) {
   const { t } = useI18n();
   return (
-    <li className="flex items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted/60">
-      <span className="font-mono">{entry.key}</span>
-      <span aria-hidden className="text-muted-foreground">→</span>
-      <span className="font-sans">{entry.value}</span>
-      <Badge variant="outline" className="ml-auto">
+    // 행의 hover 면은 드로어 여백 쪽으로 8px 내밀고(-mx-2), 글자는 다른 글줄과 같은 세로선에 둔다.
+    // 키·화살표·값은 한 묶음 — 길면 '키 / → 값' 두 줄로 접히고(화살표는 값과 함께 움직인다),
+    // 오른쪽 열(배지·저장·삭제)은 고정 폭. 줄보다 긴 키는 '-' 뒤를 먼저, 없으면 아무 데서나 끊는다
+    <li className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1 text-md text-foreground transition-colors hover:bg-accent">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+        <span className="min-w-0 wrap-anywhere font-mono">{entry.key}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <ArrowRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 wrap-anywhere font-sans">{entry.value}</span>
+        </span>
+      </div>
+      <Badge variant="outline" className="shrink-0">
         {scopeLabel}
       </Badge>
       {children}
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-xs"
         onClick={onRemove}
         aria-label={`${t('dictDelete')}: ${entry.key}`}
         title={t('dictDelete')}
-        className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="shrink-0 text-muted-foreground hover:text-foreground"
       >
         <XIcon className="size-3.5" />
-      </button>
+      </Button>
     </li>
   );
 }

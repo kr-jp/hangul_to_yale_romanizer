@@ -7,7 +7,7 @@ import type { DictScope } from '@/lib/types';
 
 export default function ScopeDescription({ scope, keys }: { scope: DictScope; keys: readonly string[] }) {
   const { t } = useI18n();
-  const className = 'text-[11px] leading-snug text-muted-foreground';
+  const className = 'wrap-prose text-sm text-muted-foreground';
   if (!keys.length) {
     return <p className={className}>{t(scope === 'segment' ? 'dictScopeSegmentDesc' : 'dictScopeWholeDesc')}</p>;
   }
