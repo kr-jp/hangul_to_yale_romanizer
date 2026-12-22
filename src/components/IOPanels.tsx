@@ -3,6 +3,7 @@
 // 입력 측 선택 자동복사는 사용자 결정(2026-06-12)으로 제거 — 출력 측만 유지.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { Button } from './ui/button';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { useI18n } from '@/hooks/useI18n';
@@ -27,9 +28,12 @@ async function isTextFile(file: File): Promise<boolean> {
 interface IOPanelsProps {
   direction: Direction;
   input: string;
-  onInputChange(v: string): void;
+  // caret = 고친 직후의 커서 위치. 파일을 불러와 입력 전체가 바뀌었으면 없다
+  onInputChange(value: string, caret?: number): void;
   output: string;
-  pending?: boolean; // 대량 입력을 Worker가 변환하는 중 (출력은 직전 결과)
+  pending?: boolean; // 변환 중 — 대량 입력을 Worker가 변환하거나(출력은 직전 결과) 빈도 데이터를 받는 중(출력 없음)
+  dataFailed: boolean; // 빈도 데이터를 받지 못해 변환하지 않음
+  onRetryData(): void;
   format: OutputFormat;
   tabCopy: boolean; // タブ区切り — 출력 선택 자동복사의 탭 치환 여부
   // 글로스 3행 블록의 표(TSV) — 출력 전체를 골랐을 때 공백 치환 대신 쓴다 (복사 버튼과 같은 결과)
@@ -50,6 +54,8 @@ export default function IOPanels({
   onInputChange,
   output,
   pending = false,
+  dataFailed,
+  onRetryData,
   format,
   tabCopy,
   glossTable,
@@ -59,6 +65,7 @@ export default function IOPanels({
   const { t } = useI18n();
   // 원본과 동일하게 입력/출력 공용 타이머 1개 (10ms 디바운스)
   const autoCopyTimer = useRef<number | undefined>(undefined);
+  const outputRef = useRef<HTMLTextAreaElement>(null);
   // 파일 드래그오버 시각 피드백 (원본 .dragover 클래스 상당)
   const [dragOver, setDragOver] = useState(false);
 
@@ -161,7 +168,7 @@ export default function IOPanels({
             id="input"
             rows={5}
             value={input}
-            onChange={(e) => onInputChange(e.target.value)}
+            onChange={(e) => onInputChange(e.target.value, e.target.selectionEnd)}
             placeholder={t(isY2H ? 'placeholderY2H' : 'placeholderH2Y')}
             spellCheck={false}
             className={cn(
@@ -184,7 +191,23 @@ export default function IOPanels({
               </span>
             )}
           </div>
+          {dataFailed && (
+            <div role="alert" className="flex min-h-0 flex-col items-start gap-2 overflow-y-auto px-3 pb-3 pt-1">
+              <p className="wrap-prose text-sm text-destructive">{t('freqFailed')}</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  onRetryData();
+                  outputRef.current?.focus(); // 버튼은 다시 받는 동안 사라진다 — 결과가 나올 칸으로 옮긴다
+                }}
+              >
+                {t('retry')}
+              </Button>
+            </div>
+          )}
           <Textarea
+            ref={outputRef}
             id="output"
             rows={5}
             value={output}

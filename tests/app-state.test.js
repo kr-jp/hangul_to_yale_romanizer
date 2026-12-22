@@ -1,0 +1,216 @@
+// 앱 상태 (src/lib/app-state.ts) — 여는 순간의 상태(공유 링크·초안), 기록 복원, 공유 형식
+import { test, describe, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+const memoryStorage = () => {
+  const data = new Map();
+  return {
+    data,
+    full: false, // 용량 초과 흉내
+    getItem: (k) => data.get(k) ?? null,
+    setItem(k, v) {
+      if (this.full) throw new DOMException('quota', 'QuotaExceededError');
+      data.set(k, String(v));
+    },
+    removeItem: (k) => data.delete(k),
+  };
+};
+const local = memoryStorage();
+const session = memoryStorage();
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: local });
+Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: session });
+
+const { appReducer, initAppState, toDraft, toShareState } = await import('../src/lib/app-state.ts');
+const { readDraftRaw, writeDraftRaw, clearDraft } = await import('../src/lib/storage.ts');
+const { encodeShareState, decodeShareState } = await import('../src/lib/url-codec.ts');
+const { splitLines } = await import('../src/lib/input-text.ts');
+const { EMPTY_DICT, dictFromJSON } = await import('../src/lib/user-dict.ts');
+
+const open = (hash = '', linkApplied = false) => initAppState({ search: '', hash, linkApplied });
+const run = (state, ...actions) => actions.reduce(appReducer, state);
+const link = (share) =>
+  '#s=' + encodeShareState({ d: 'h2y', i: '', l: true, s: '', se: false, il: true, f: 'plain', n: false, ...share });
+const gloss = (lineKey, tokenIndex, value) => ({ type: 'SET_GLOSS', lineKey, tokenIndex, value });
+// 새로고침 — 초안을 저장하고 다시 연다
+const reload = (state, hash) => {
+  assert.ok(writeDraftRaw(toDraft(state)));
+  return open(hash, true);
+};
+
+beforeEach(() => {
+  local.data.clear();
+  session.data.clear();
+  session.full = false;
+});
+
+describe('초안 — 새로고침해도 하던 작업이 이어진다', () => {
+  test('입력·글로스·옵션·이번 세션의 사전·다른 방향의 입력과 글로스', () => {
+    const state = run(
+      open(),
+      { type: 'SET_INPUT', value: '  나는 밥을 먹었다.\n\n철수가 왔다', caret: 0 },
+      gloss('나는 밥을 먹었다.', 0, '나-TOP'),
+      gloss('나는 밥을 먹었다.', 2, '먹-PST-DECL'),
+      { type: 'SET_DIRECTION', value: 'y2h' },
+      { type: 'SET_INPUT', value: 'Mali-nun wass-ta', caret: 16 },
+      gloss('Mali-nun wass-ta', 0, 'Mary-TOP'),
+      { type: 'CHANGE_SESSION_DICT', change: { add: [{ scope: 'segment', key: 'mali', value: '마리' }] } },
+      {
+        type: 'SET_OPTION',
+        patch: { labial: false, sepEnabled: false, sepChar: '··', glossEnabled: true, keepHyphens: true, interlinear: false, numbered: true },
+      },
+      { type: 'SET_FORMAT', value: 'latex' },
+    );
+    const again = reload(state);
+    assert.deepEqual(again, { ...state, drafts: { h2y: state.drafts.h2y, y2h: '' } });
+    // 방향을 바꾸면 다른 방향의 입력과 글로스도 그대로 있다
+    const h2y = appReducer(again, { type: 'SET_DIRECTION', value: 'h2y' });
+    assert.equal(h2y.input, '  나는 밥을 먹었다.\n\n철수가 왔다');
+    assert.deepEqual(h2y.glosses.get('나는 밥을 먹었다.'), ['나-TOP', '', '먹-PST-DECL']);
+  });
+
+  test('비운 입력도 비운 채로 — 지운 내용이 되살아나지 않는다', () => {
+    const state = run(open(), { type: 'SET_INPUT', value: '가나다', caret: 3 }, { type: 'SET_INPUT', value: '', caret: 0 });
+    assert.equal(reload(state).input, '');
+  });
+
+  test('형식이 다른 초안은 무시하고 저장된 설정으로 연다', () => {
+    local.setItem('yaleDirectionV1', 'y2h');
+    for (const bad of ['', 'x', 'null', '5', '[]', '{}', '{"state":null}', '{"state":[1]}']) {
+      session.setItem('yaleDraftV1', bad);
+      const state = open();
+      assert.equal(state.direction, 'y2h', bad);
+      assert.equal(state.input, '', bad);
+    }
+    session.setItem('yaleDraftV1', '{"state":{"d":"h2y","i":7,"g":{"가":5}},"other":{}}');
+    const state = open();
+    assert.equal(state.input, '');
+    assert.equal(state.drafts.y2h, '');
+    assert.equal(state.glosses.size, 0);
+  });
+
+  test('저장하지 못하면 예전 초안을 지운다 — 새로고침에서 옛 입력이 나오지 않게', () => {
+    const first = run(open(), { type: 'SET_INPUT', value: '처음', caret: 2 });
+    assert.ok(writeDraftRaw(toDraft(first)));
+    session.full = true;
+    assert.equal(writeDraftRaw(toDraft(appReducer(first, { type: 'SET_INPUT', value: '나중', caret: 2 }))), false);
+    assert.equal(readDraftRaw(), null);
+  });
+
+  test('저장소를 막아 둔 브라우저에서도 예외가 나지 않는다', () => {
+    const blocked = () => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get: blocked });
+    try {
+      assert.equal(readDraftRaw(), null);
+      assert.equal(writeDraftRaw({}), false);
+      clearDraft();
+      assert.equal(open().input, '');
+    } finally {
+      Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: session });
+    }
+  });
+});
+
+describe('공유 링크와 초안의 순서', () => {
+  const hash = link({ i: '링크의 글' });
+  const drafted = () => writeDraftRaw(toDraft(run(open(), { type: 'SET_INPUT', value: '이 탭의 글', caret: 5 })));
+
+  test('처음 여는 링크는 초안보다 우선한다', () => {
+    drafted();
+    assert.equal(open(hash).input, '링크의 글');
+  });
+
+  test('링크를 열어 고치고 새로고침하면 고친 내용', () => {
+    const edited = run(open(hash), { type: 'SET_INPUT', value: '링크의 글을 고쳤다', caret: 10 });
+    assert.equal(reload(edited, hash).input, '링크의 글을 고쳤다');
+  });
+
+  test('이미 적용한 링크라도 초안이 없으면 링크를 쓴다', () => {
+    assert.equal(open(hash, true).input, '링크의 글');
+  });
+
+  test('깨진 링크면 초안', () => {
+    drafted();
+    assert.equal(open('#s=%%%').input, '이 탭의 글');
+  });
+});
+
+describe('기록 복원', () => {
+  const item = (patch) => ({
+    id: 1,
+    text: '나는 밥을 먹었다\n철수가 왔다',
+    opts: { sep: '', labial: true },
+    direction: 'h2y',
+    ts: '',
+    pinned: false,
+    tags: [],
+    ...patch,
+  });
+
+  test('글로스가 있는 기록은 기록한 때의 글로스로 — 그 뒤에 붙인 글로스가 섞이지 않는다', () => {
+    const state = run(
+      open(),
+      { type: 'SET_INPUT', value: '나는 밥을 먹었다\n철수가 왔다', caret: 0 },
+      gloss('나는 밥을 먹었다', 0, 'NEW'),
+      gloss('철수가 왔다', 0, 'NEW'),
+      { type: 'RESTORE_HISTORY', item: item({ glosses: { '나는 밥을 먹었다': ['나-TOP', '', ''] } }) },
+    );
+    assert.deepEqual(splitLines(state.input, 'h2y').map((l) => state.glosses.get(l)), [['나-TOP', '', ''], undefined]);
+    assert.equal(state.glossEnabled, true); // 글로스 행이 꺼져 있으면 복원한 글로스가 보이지 않는다
+  });
+
+  test('글로스가 없는 기록은 이 줄에 붙여 둔 글로스를 지우지 않는다', () => {
+    const state = run(
+      open(),
+      { type: 'SET_INPUT', value: '철수가 왔다', caret: 0 },
+      gloss('철수가 왔다', 0, 'Chelswu-NOM'),
+      { type: 'SET_INPUT', value: '', caret: 0 },
+      { type: 'RESTORE_HISTORY', item: item() },
+    );
+    assert.deepEqual(state.glosses.get('철수가 왔다'), ['Chelswu-NOM', '']);
+    assert.equal(state.glossEnabled, false);
+  });
+
+  test('다른 방향의 기록이면 지금 입력은 그 방향에 보관한다', () => {
+    const state = run(
+      open(),
+      { type: 'SET_DIRECTION', value: 'y2h' },
+      { type: 'SET_INPUT', value: 'mek-ta', caret: 6 },
+      { type: 'RESTORE_HISTORY', item: item() },
+    );
+    assert.equal(state.direction, 'h2y');
+    assert.equal(appReducer(state, { type: 'SET_DIRECTION', value: 'y2h' }).input, 'mek-ta');
+  });
+});
+
+describe('공유 형식', () => {
+  test('기본값인 선택 키는 싣지 않는다 (예전 링크와 같은 모양)', () => {
+    const state = run(open(), { type: 'SET_INPUT', value: '가', caret: 1 });
+    assert.equal(
+      JSON.stringify(toShareState(state, { sep: '', glosses: {}, dict: EMPTY_DICT })),
+      '{"d":"h2y","i":"가","l":true,"s":"","se":false,"il":true,"f":"plain","n":false}',
+    );
+  });
+
+  test('링크를 만들고 열면 같은 상태', () => {
+    const dict = dictFromJSON({ segment: { mali: '마리' }, whole: { 'ki-ka': '키-가' } });
+    const state = run(
+      open(),
+      { type: 'SET_DIRECTION', value: 'y2h' },
+      { type: 'SET_INPUT', value: 'Mali-nun ki-ka', caret: 14 },
+      gloss('Mali-nun ki-ka', 1, 'height-NOM'),
+      { type: 'SET_OPTION', patch: { glossEnabled: true, keepHyphens: true } },
+    );
+    const share = toShareState(state, { sep: '', glosses: { 'Mali-nun ki-ka': ['', 'height-NOM'] }, dict });
+    const opened = open('#s=' + encodeShareState(share));
+    assert.deepEqual(opened, { ...state, sessionDict: dict, drafts: { h2y: '', y2h: '' } });
+    assert.deepEqual(decodeShareState('', '#s=' + encodeShareState(share)), share);
+  });
+
+  test('PDF 글자를 정리하지 않던 때의 링크에서도 글로스를 찾는다', () => {
+    const line = '학생\u2011이 왔다';
+    const state = open(link({ i: line, ge: true, g: { [line]: ['student-NOM', 'come-PST-DECL'] } }));
+    assert.deepEqual(splitLines(state.input, 'h2y').map((l) => state.glosses.get(l)), [['student-NOM', 'come-PST-DECL']]);
+  });
+});

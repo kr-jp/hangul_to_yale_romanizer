@@ -36,6 +36,9 @@ declare module '*/converter/format.js' {
 }
 
 declare module '*/converter/hangul.js' {
+  export const LBase: number; // 조합용 초성·중성·종성의 첫 코드 (종성은 빈 종성 자리부터)
+  export const VBase: number;
+  export const TBase: number;
   export const CHOSEONG: string[];
   export const JUNGSEONG: string[];
   export const JONGSEONG: string[]; // [0]은 '' (빈 종성) — 참조표에서 filter(Boolean)
