@@ -4,6 +4,7 @@
 // - 매핑 없는 모음 토큰('wo')으로 인한 문자 소실 방지, 변환되지 않는 토큰의 대소문자 보존
 // - keepHyphens 옵션: 어절 내부 '-'를 한글 출력에 남김 (mek-ess-ta → 먹-었-다)
 // - 괄호 속 자음은 낱말에 붙은 괄호에서만 자모로 (-(u)n → -(으)ㄴ, (p. 12)는 그대로) (2026-12)
+// - 숫자에 바로 붙은 한 글자는 번호로 보고 그대로 ((1a), (3a-c), 2001a), i는 변환 (3i → 3이) (2026-12)
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -112,6 +113,62 @@ describe('괄호 속 자음 — 낱말에 붙은 괄호만 형태소 표기로 �
 
   test('화면처럼 공백으로 나눈 토큰별로 변환해도 같다', () => {
     for (const text of [...Object.keys(MORPHEMES), ...Object.values(AS_IS).flat()]) {
+      assert.equal(text.replace(/\S+/g, (token) => words(token)[0]), reverseConvert(text), text);
+    }
+  });
+});
+
+describe('번호의 글자 — 숫자에 바로 붙은 한 글자는 그대로 둔다', () => {
+  const LABELS = {
+    // 실제 논문에서 뽑은 표기
+    '논문의 예문 번호·연도': [
+      '1a', '1a.', '1a:', '1a;', '1a)', '(1a)', '(1a))', '(1e),', '(68a),', '(7a–d)', '(25a–f)', '(14a, c)',
+      '(2017a,', '(2010a).', 'Park2017a,', '(1a/Korean,',
+    ],
+    '같은 부류의 번호': ["(2a')", '(5)a', '(5)a,b', '1A', 'H1a', '（1a）', '（5）a', '（１a）', '10a.m.'],
+    '범위와 나열': [
+      '(3a-c)', '(3b-c)', '(3c-e)', '(7a–e)', '(4a,b)', '(4b,e)', '(4a/b)', '(4a、e)', '(4b，e)', '(4a～e)', '(4a・b)',
+      '(7a\u2212e)',
+      '(4a)-(4c)', '(12a-c,e)', '2001a,b', '1999a/2001e',
+    ],
+  };
+  const KOREAN = {
+    '3i': '3이',
+    '(3)i': '(3)이',
+    '3i-ta': '3이다',
+    '3m-i': '3m-이',
+    '2ey': '2에',
+    '1uy': '1의',
+    '10sal': '10살',
+    '1992nyen': '1992년',
+    '2-a': '2-아',
+    'ilk]1-e': '읽]1-어',
+    // 숫자 뒤가 한 글자로 끝나지 않으면 낱말이다 (음절 구분 기호를 넣은 '3어절', '3아이')
+    '3ecel': '3어절',
+    '3e.cel': '3어절',
+    '3e-cel': '3어절',
+    '3a.i': '3아이',
+  };
+
+  for (const [name, list] of Object.entries(LABELS)) {
+    test(`${name}: 원문 그대로`, () => {
+      for (const keepHyphens of [false, true]) {
+        for (const text of list) assert.equal(reverseConvert(text, { keepHyphens }), text);
+      }
+    });
+  }
+
+  test('번호가 든 줄에서 나머지는 변환한다', () => {
+    assert.equal(reverseConvert('Kim 2001a, b'), '김 2001a, b');
+    assert.equal(reverseConvert('(1a) Mina-ka cip-ey ka-ss-ta'), '(1a) 미나가 집에 갔다');
+  });
+
+  test('숫자 뒤의 한국어는 변환한다', () => {
+    for (const [yale, hangul] of Object.entries(KOREAN)) assert.equal(reverseConvert(yale), hangul, yale);
+  });
+
+  test('화면처럼 공백으로 나눈 토큰별로 변환해도 같다', () => {
+    for (const text of [...Object.values(LABELS).flat(), ...Object.keys(KOREAN)]) {
       assert.equal(text.replace(/\S+/g, (token) => words(token)[0]), reverseConvert(text), text);
     }
   });

@@ -217,7 +217,7 @@ export function describeToken(token: string, opts: ConvertOpts): TokenEditInfo |
 // - 전체 일치: 언제나 고를 수 있다 (구간에 맞추지 못한 입력은 그 문자열 그대로)
 // - 기본값: 바뀐 부분이 모두 2음절 이상이거나 원래 변환되지 않던 부분(John 등)이면 구간 일치.
 //   1음절 부분은 표준 Yale의 다른 표기와 겹치기 쉬워 전체 일치 (khi(키)를 ki로 쓰는 문헌의 ki → 키를
-//   구간 일치로 기억하면 표준 Yale의 ki(기)까지 바뀐다)
+//   구간 일치로 기억하면 표준 Yale의 ki(기)까지 바뀐다). 번호로 보고 변환하지 않은 한 글자(1a)도 전체 일치
 // - 엔진 결과(사전 없이)로 되돌린 것이면 이 토큰에 쓰인 항목을 지운다
 export function planCorrection(token: string, value: string, opts: ConvertOpts): CorrectionPlan | null {
   const info = analyzeToken(token);
@@ -286,7 +286,8 @@ export function planCorrection(token: string, value: string, opts: ConvertOpts):
     // 이 토큰에서 엔진 결과로 되돌린 구간 일치 항목, 구간 일치 항목을 가리는 전체 일치 항목은 지운다
     remove: hits.filter((h) => h.scope === 'whole' || !values.has(h.key)).map(({ scope, key }) => ({ scope, key })),
   };
-  const long = diff.every((i) => syllableCount(parts[i]) >= 2 || baseParts[i].toLowerCase() === info.segments[i]);
+  const unconverted = (i: number) => baseParts[i].length > 1 && baseParts[i].toLowerCase() === info.segments[i];
+  const long = diff.every((i) => syllableCount(parts[i]) >= 2 || unconverted(i));
   return plan('rule', { segment, whole, defaultScope: long ? 'segment' : 'whole', shortSegment: !long });
 }
 

@@ -26,6 +26,7 @@ describe('하이픈류', () => {
       assert.equal(y2h(`${dash}(u)n`), '-(u)n');
     }
     assert.equal(y2h('1\u20133, 5 \u2013 7'), '1\u20133, 5 \u2013 7');
+    assert.equal(y2h('(7a\u2013d), 2001a\u2013c'), '(7a\u2013d), 2001a\u2013c'); // 번호의 범위
     assert.equal(y2h('mek-ta \u2013 ka-ta'), 'mek-ta \u2013 ka-ta');
     assert.equal(y2h('mek-ta\u2014ka-ta'), 'mek-ta\u2014ka-ta'); // 줄표는 문장부호
   });

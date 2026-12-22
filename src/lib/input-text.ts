@@ -7,8 +7,9 @@ import type { Direction } from './types';
 // 하이픈, 줄바꿈 없는 하이픈, 작은 하이픈, 전각 하이픈 — '-'와 뜻이 같다
 const HYPHENS = /[\u2010\u2011\uFE63\uFF0D]/g;
 // 숫자 대시, en 대시, 마이너스, 소프트 하이픈 — Yale 글자에 붙어 있을 때만 형태소 경계로 본다 (–ko, –(u)n).
-// 숫자 범위(1–3)와 띄어 쓴 대시(a – b)는 그대로 둔다
-const DASHES_AT_LETTER = /(?<=[A-Za-z])[\u2012\u2013\u2212\u00AD]|[\u2012\u2013\u2212\u00AD](?=\(?[A-Za-z])/g;
+// 숫자 범위(1–3), 번호 범위(7a–d), 띄어 쓴 대시(a – b)는 그대로 둔다
+const DASHES_AT_LETTER =
+  /(?<!\d[A-Za-z])(?:(?<=[A-Za-z])[\u2012\u2013\u2212]|[\u2012\u2013\u2212](?=\(?[A-Za-z]))|(?<=[A-Za-z])\u00AD|\u00AD(?=\(?[A-Za-z])/g;
 const SOFT_HYPHEN = /\u00AD/g; // 눈에 보이지 않는 글자
 
 const HALFWIDTH_JAMO = /[\uFFA1-\uFFBE\uFFC2-\uFFC7\uFFCA-\uFFCF\uFFD2-\uFFD7\uFFDA-\uFFDC]/g;

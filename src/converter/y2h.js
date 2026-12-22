@@ -125,13 +125,24 @@ function isAttachedParen(text, at) {
     || isYaleWord(text.slice(close + 1, scanWhile(text, close + 1, 1, LETTER)));
 }
 
-// run(text[start, end))에 바로 닿은 문자와, 그것이 낱말에 붙은 괄호인지
+// run(text[start, end))이 숫자에 붙은 번호의 글자인가 — (1a), (5)a, 2001a와 범위·나열 (3a-c), (7a–e), (4b,e).
+// run 전체가 한 글자씩일 때만이다 (3a-ka, 3e.cel은 한국어). i가 있으면 번호로 보지 않는다 — 숫자에 바로 붙는
+// 한 글자 가운데 i만은 한국어로도 흔하다 (3i → 3이)
+const LABEL_LETTERS = /^[a-hj-z](?:[.\-][a-hj-z])*[.\-]*$/i;
+const LABEL_START = /(?:[0-9０-９]|[(（[][0-9０-９]+[)）\]])(?:[a-hj-z][-\u2012\u2013\u2212~〜～,，、/・])*$/i; // 대시는 input-text.ts와 같은 셋
+function isNumberLabel(text, start, end) {
+  // 앞쪽은 번호 하나가 들어갈 만큼만 본다 (긴 글에서 run마다 처음부터 훑지 않게)
+  return LABEL_LETTERS.test(text.slice(start, end)) && LABEL_START.test(text.slice(Math.max(0, start - 40), start));
+}
+
+// run(text[start, end))의 앞뒤 맥락 — 바로 닿은 문자, 그것이 낱말에 붙은 괄호인지, 번호의 글자인지
 function contextAt(text, start, end) {
   return {
     before: text[start - 1],
     after: text[end],
     attachedBefore: isAttachedParen(text, start - 1),
     attachedAfter: isAttachedParen(text, end),
+    label: isNumberLabel(text, start, end),
   };
 }
 
@@ -219,7 +230,7 @@ export function parseYaleWordCandidates(word, opts = {}, k = 5) {
 //   자모로 쓴다 (-(u)n → -(으)ㄴ, ka-ss-ta → 가-ㅆ-다, ku]-n1 → 그]-ㄴ1). 그 밖에는 원문 그대로
 //   (NP, pp., (p. 12), 214m)
 // - Yale에 없는 글자가 든 구간(John)·대문자 약어(IP)는 원문 그대로. 숫자가 바로 붙은 단독 e는
-//   공범주 표기(e1)로 보고 그대로 둔다
+//   공범주 표기(e1)로 보고 그대로 둔다. 번호의 글자(1a, isNumberLabel)도 그대로
 // - opts.dict(사용자 사전)가 있으면 사전 항목이 엔진 결과보다 우선 (사전 형식은 user-dict.ts)
 // 후보: { hangul, score, parts, dict } — parts는 구간별 출력(자음 구간은 자모·원문), 사전 문자열을 그대로
 //   쓴 경우 null. dict는 사전 항목이 쓰였는지
@@ -231,12 +242,13 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
   const db = /\d/.test(ctx.before || '');
   const da = /\d/.test(ctx.after || '');
   const cache = cacheFor(dict);
-  const key = [labial, keepHyphens, pb, attB, attA, db, da].map(Number).join('') + '|' + run;
+  const label = !!ctx.label;
+  const key = [labial, keepHyphens, pb, attB, attA, db, da, label].map(Number).join('') + '|' + run;
   const cached = cache.get(key);
   if (cached) return cached;
 
   const { lead, core, tail } = splitRun(run);
-  let result = [{ hangul: run, score: 0 }]; // 기호만으로 된 run('-', '...')과 공범주 e는 그대로
+  let result = [{ hangul: run, score: 0 }]; // 기호만으로 된 run('-', '...')과 공범주 e, 번호의 글자는 그대로
   if (core) {
     const pieces = core.split(/([.\-]+)/); // 짝수 인덱스 = 구간, 홀수 인덱스 = 경계 기호
     const lastIdx = pieces.length - 1;
@@ -247,6 +259,9 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
       result = [{ hangul: lead + wordValue + tail, score: 0, parts: null, dict: true }];
     } else if (!forced && !lead && !tail && da && core === 'e') {
       // 공범주 e₁ — PDF에서 복사하면 아래첨자가 일반 숫자가 된다 (어1이 되지 않게)
+    } else if (!forced && label && !pieces.some((p) => dict?.segment?.has(p.toLowerCase()))) {
+      // 번호의 글자 (1a) — 사전에 있는 글자이면 아래에서 사전대로
+      result = [{ hangul: run, score: 0, parts: pieces.filter((_, i) => i % 2 === 0) }];
     } else {
       // raw: 직전 구간이 변환되지 않고 원문 그대로 남았는지 (경계 기호 출력 판정용)
       let beam = [{ hangul: '', score: 0, raw: false, parts: [], dict: false }];
