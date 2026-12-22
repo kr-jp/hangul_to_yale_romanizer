@@ -77,6 +77,19 @@ describe('고친 결과 → 사전 규칙 (빈도 데이터 주입)', () => {
     assert.deepEqual(learnCorrection('John-un', '존-은', opts()), segment('john', '존'));
   });
 
+  test('원문 그대로 둔 자음을 자모로 고치면 결과가 바뀌고, 원문으로 되돌릴 수 있다', () => {
+    for (const [token, fixed] of [['(n)', '(ㄴ)'], ['[l],', '[ㄹ],'], ['ss', 'ㅆ']]) {
+      assert.equal(parseYaleWordCandidates(token, opts())[0].hangul, token);
+      const jamo = fixed.replace(/[^ㄱ-ㅎ]/g, '');
+      const key = token.replace(/[^a-z]/g, '');
+      const learned = learnCorrection(token, jamo, opts());
+      assert.deepEqual(learned, whole(key, jamo));
+      const o = opts(applyChange(EMPTY_DICT, learned));
+      assert.equal(parseYaleWordCandidates(token, o)[0].hangul, fixed);
+      assert.equal(planCorrection(token, key, o).kind, 'revert');
+    }
+  });
+
   test('토큰의 구두점·앞뒤 하이픈까지 입력해도 떼어 낸다', () => {
     assert.deepEqual(learnCorrection('kulemulo,', '그러므로,', opts()), segment('kulemulo', '그러므로'));
     assert.deepEqual(learnCorrection('-ko', '-구', opts()), whole('ko', '구'));

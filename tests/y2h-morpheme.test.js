@@ -3,6 +3,7 @@
 // - 선두·말미 하이픈 보존(-ko → -고), 자음만의 형태소는 자모(-(u)n → -(으)ㄴ)
 // - 매핑 없는 모음 토큰('wo')으로 인한 문자 소실 방지, 변환되지 않는 토큰의 대소문자 보존
 // - keepHyphens 옵션: 어절 내부 '-'를 한글 출력에 남김 (mek-ess-ta → 먹-었-다)
+// - 괄호 속 자음은 낱말에 붙은 괄호에서만 자모로 (-(u)n → -(으)ㄴ, (p. 12)는 그대로) (2026-12)
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -53,6 +54,66 @@ describe('자음만의 형태소 → 자모', () => {
     assert.equal(reverseConvert('pp. 23-45'), 'pp. 23-45');
     assert.equal(reverseConvert('(214m)'), '(214m)');
     assert.equal(reverseConvert('NP-ka'), 'NP-가');
+  });
+});
+
+describe('괄호 속 자음 — 낱말에 붙은 괄호만 형태소 표기로 본다', () => {
+  // 왼쪽 = 입력, 오른쪽 = 출력. 앞의 셋은 실제 논문에서 뽑은 표기, 나머지는 같은 부류의 표기
+  const MORPHEMES = {
+    '-(k)wa': '-(ㄱ)와',
+    '-(l)ul': '-(ㄹ)을',
+    '–(s)ase': '–(ㅅ)아서',
+    '(n)un': '(ㄴ)은',
+    '(u)n/(n)un': '(으)ㄴ/(ㄴ)은',
+    'ka(n)': '가(ㄴ)',
+    'ka(n)ta': '가(ㄴ)다',
+    'kap(s)-i': '갑(ㅅ)-이',
+    '(k)-ey': '(ㄱ)-에',
+    'n(un)': 'ㄴ(은)',
+    '-((u)n)': '-((으)ㄴ)',
+    '(-(u)n.)': '(-(으)ㄴ.)',
+    '-(n/l)un': '-(ㄴ/ㄹ)은',
+    'ka-*(n)': '가-*(ㄴ)',
+    'ka(*n)ta': '가(*ㄴ)다',
+  };
+  const AS_IS = {
+    '쪽수·주석·서지 약어': ['(p. 12)', '(pp. 1–3)', '(p.12)', '(n. 5)', '(ch. 2)', '(c. 1450)', '(cf. p. 3)', '(p.c.)', '(n.d.)'],
+    '통계·함수': ['(p < .05)', '(p<.05)', '(n = 120)', 't(24) = 2.1', '(t(24) = 2.1, p < .05)', 'p(x)', 'p(w|c)'],
+    '예문 번호·음소 나열': ['(c)', '(c),', '(14c)', '(p, t, k)', '(k/n)', '(n)', 'k(ㄱ)', 'ㄱ(k)'],
+    '영어 낱말의 복수형': ['subject(s)', 'Author(s),', '"word(s)"'],
+  };
+
+  test('낱말에 붙은 괄호의 자음은 자모', () => {
+    for (const [yale, hangul] of Object.entries(MORPHEMES)) assert.equal(reverseConvert(yale), hangul, yale);
+  });
+
+  for (const [name, list] of Object.entries(AS_IS)) {
+    test(`${name}: 원문 그대로`, () => {
+      for (const keepHyphens of [false, true]) {
+        for (const text of list) assert.equal(reverseConvert(text, { keepHyphens }), text);
+      }
+    });
+  }
+
+  test('앞에 붙은 낱말이 Yale이어도 괄호 안에 마침표·띄어쓰기가 있으면 약어', () => {
+    assert.equal(reverseConvert('Kim(n.d.)'), '김(n.d.)');
+    assert.equal(reverseConvert('Kim(p. 12)'), '김(p. 12)');
+  });
+
+  test('닫히지 않은 괄호는 형태소 표기가 아니다', () => {
+    assert.equal(reverseConvert('ka(n'), '가(n');
+    assert.equal(reverseConvert('n)un'), 'n)은');
+  });
+
+  test('받침 자음으로 시작하는 어미는 떨어진 괄호에서도 자모 (현행 유지)', () => {
+    assert.equal(reverseConvert('(nta)'), '(ㄴ다)');
+    assert.equal(reverseConvert('(lkka)'), '(ㄹ까)');
+  });
+
+  test('화면처럼 공백으로 나눈 토큰별로 변환해도 같다', () => {
+    for (const text of [...Object.keys(MORPHEMES), ...Object.values(AS_IS).flat()]) {
+      assert.equal(text.replace(/\S+/g, (token) => words(token)[0]), reverseConvert(text), text);
+    }
   });
 });
 
