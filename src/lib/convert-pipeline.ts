@@ -3,6 +3,7 @@ import { convert } from '../converter/h2y.js';
 import { parseYaleWordCandidates } from '../converter/y2h.js';
 import { formatPlain, formatLeipzigTSV, formatLatex, formatMarkdown } from '../converter/format.js';
 import { attachGlosses, formatGlossedOutput, hasAnyGloss } from './gloss-format.js';
+import { normalizeInput, splitLines } from './input-text.ts';
 import type { ConvertOpts, Direction, Example, OutputFormat, YaleCandidate } from './types';
 
 // 유효 sep = sepEnabled ? sepChar.slice(0,1) : ''. keepHyphens는 y2h 전용 (h2y 변환은 무시)
@@ -17,10 +18,7 @@ export function getOpts(state: {
   return { sep, labial, keepHyphens: !!state.keepHyphens };
 }
 
-// 분해형(NFD) 한글은 완성형으로 합쳐 둔다 — 줄 텍스트가 글로스 키·표시 토큰으로도 쓰이므로
-export function splitLines(text: string): string[] {
-  return (text || '').normalize('NFC').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-}
+export { splitLines };
 
 // 후보 목록과 사용자 override를 비교해 표시할 hangul 결정
 // override가 후보 목록에 '여전히 존재'할 때만 적용, 아니면 best 후보
@@ -43,7 +41,7 @@ export function buildExamples(
   overrides: ReadonlyMap<string, string>,
 ): Example[] {
   const out: Example[] = [];
-  for (const line of splitLines(text)) {
+  for (const line of splitLines(text, direction)) {
     const tokens = line.split(/\s+/).filter(Boolean);
     if (!tokens.length) continue;
     let romas: string[];
@@ -107,8 +105,7 @@ export function buildGlossTable(
   gloss: { enabled: boolean; map: ReadonlyMap<string, string[]> },
 ): string | null {
   if (!text || !text.trim() || !gloss.enabled || gloss.map.size === 0) return null;
-  const src = text.normalize('NFC');
-  const glossed = attachGlosses(buildExamples(src, opts, direction, overrides), splitLines(src), gloss.map);
+  const glossed = attachGlosses(buildExamples(text, opts, direction, overrides), splitLines(text, direction), gloss.map);
   return hasAnyGloss(glossed) ? formatGlossedOutput(glossed, 'gloss', { numbered }) : null;
 }
 
@@ -124,11 +121,11 @@ export function buildFormattedOutput(
   gloss: { enabled: boolean; map: ReadonlyMap<string, string[]> },
 ): string {
   if (!text || !text.trim()) return '';
-  const src = text.normalize('NFC');
+  const src = normalizeInput(text, direction);
   // 글로스 분기 (§2.4) — off·빈 글로스면 아래 기존 경로가 그대로 실행됨 (바이트 동일)
   if (gloss.enabled && gloss.map.size > 0) {
     const examples = buildExamples(src, opts, direction, overrides);
-    const glossed = attachGlosses(examples, splitLines(src), gloss.map);
+    const glossed = attachGlosses(examples, splitLines(src, direction), gloss.map);
     if (hasAnyGloss(glossed)) return formatGlossedOutput(glossed, format, { numbered });
   }
   if (format === 'plain' || !format) {

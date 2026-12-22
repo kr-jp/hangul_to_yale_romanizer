@@ -1,25 +1,10 @@
 // 대량 입력의 Worker 경로와 동기 경로의 결과 일치 (src/lib/convert.worker.ts) (2026-12-12)
 // 3만 자를 넘는 입력은 useConvertedOutput이 Worker로 보낸다. 메시지로 복제된 값(Map → 항목 배열, 사용자 사전)을 Worker가
 // 되살려 같은 결과를 내는지 — 형식·방향·번호·구분자·양순음·하이픈 표시·글로스·사용자 사전·예전 공유 URL의 선택.
-// 빈도 데이터는 Worker가 처음 Yale→한글 요청을 받을 때 스스로 불러온다(동기 경로와 같은 엔진 모듈에 들어간다)
+// 빈도 데이터는 첫 Yale→한글 요청에 실어 보낸다 (여기서는 동기 경로와 같은 엔진 모듈에 들어간다)
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
-
-// Vite가 풀어 주는 두 가지를 Node에서도: 확장자 없는 상대 경로(./convert-pipeline → .ts), 빈도 데이터 JSON의 동적 import
-register(
-  'data:text/javascript,' +
-    encodeURIComponent(`
-export async function resolve(specifier, context, next) {
-  if (/^\\.\\.?\\//.test(specifier) && !/\\.[a-z]+$/i.test(specifier)) specifier += '.ts';
-  return next(specifier, context);
-}
-export async function load(url, context, next) {
-  if (url.endsWith('.json')) return next(url, { ...context, importAttributes: { type: 'json' } });
-  return next(url, context);
-}
-`),
-);
+import { readFileSync } from 'node:fs';
 
 // Worker 전역(self) 흉내 — onmessage는 Worker 모듈이 채운다
 const posted = [];
@@ -40,6 +25,7 @@ async function viaWorker(p) {
     direction: p.direction,
     overrides: [...p.overrides],
     gloss: { enabled: p.glossEnabled, entries: [...p.glosses] },
+    freq: p.freq ?? null,
   };
   await globalThis.self.onmessage({ data: structuredClone(msg) });
   const res = posted.find((r) => r.id === msg.id);
@@ -62,8 +48,10 @@ const base = {
 
 describe('Worker 경로 = 동기 경로', () => {
   before(async () => {
-    // 첫 Yale→한글 요청에서 Worker가 빈도 데이터를 불러온다 — 탐욕 파서라면 yenge → 여어
-    assert.equal(await viaWorker({ ...base, text: 'yenge', format: 'plain', direction: 'y2h' }), '영어');
+    // 첫 Yale→한글 요청에 실린 빈도 데이터를 엔진에 넣는다 — 데이터가 없으면 yenge → 여어
+    const d = JSON.parse(readFileSync(new URL('../data/syllable-freq.json', import.meta.url), 'utf8'));
+    const freq = { syllable: d.u, bigram: d.b, word: d.w };
+    assert.equal(await viaWorker({ ...base, text: 'yenge', format: 'plain', direction: 'y2h', freq }), '영어');
   });
 
   const Y2H = 'Chelswu-ka  chayk-ul ilk-ess-ta.\n\nMali-nun hankwuk-e-lul kongpu-ha-n-ta\n[e1 kulemulo, aphu-n salam';

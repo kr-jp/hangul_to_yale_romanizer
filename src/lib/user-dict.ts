@@ -11,6 +11,7 @@ import { convert as hangulToYale } from '../converter/h2y.js';
 import {
   CHOSEONG, JUNGSEONG, JONGSEONG, J2Y, NCount, SBase, TCount, composeHangul, isHangulSyllable,
 } from '../converter/hangul.js';
+import { normalizeInput } from './input-text.ts';
 import type {
   ConvertOpts, CorrectionPlan, DictChange, DictEntry, DictScope, TokenEditInfo, UserDict, YaleCandidate,
 } from './types';
@@ -24,7 +25,7 @@ const KEY_PATTERN: Record<DictScope, RegExp> = {
 };
 export const VALUE_MAX = 60;
 
-export const normalizeKey = (yale: string) => yale.trim().toLowerCase();
+export const normalizeKey = (yale: string) => normalizeInput(yale, 'y2h').trim().toLowerCase();
 export const normalizeValue = (value: string) => value.normalize('NFC').trim();
 export const isValidKey = (scope: DictScope, key: string) => KEY_PATTERN[scope].test(key);
 // 공백이 들어가면 어절 수가 달라져 인터리니어·글로스 정렬이 깨지므로 받지 않는다
@@ -95,7 +96,7 @@ export function dictFromJSON(raw: unknown): UserDict {
 export function entriesUsedIn(text: string, dict: UserDict): UserDict {
   const out = { segment: new Map<string, string>(), whole: new Map<string, string>() };
   if (!dictSize(dict)) return out;
-  for (const run of yaleRunsIn(text)) {
+  for (const run of yaleRunsIn(normalizeInput(text, 'y2h'))) {
     const whole = dict.whole.get(run.key);
     if (whole !== undefined) {
       out.whole.set(run.key, whole);

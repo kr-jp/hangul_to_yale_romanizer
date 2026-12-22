@@ -75,6 +75,7 @@ export interface HistoryItem {
   ts: string; // ISO 8601 마지막 갱신 시각 (편집 세션 판정용, 정렬에는 미사용)
   pinned: boolean;
   tags: string[];
+  glosses?: Record<string, string[]>; // 줄 텍스트 → 글로스. 없으면 생략
 }
 
 export interface Example {

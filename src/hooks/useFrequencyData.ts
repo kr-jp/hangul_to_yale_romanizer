@@ -1,55 +1,34 @@
-// y2h 빈도 데이터 lazy load — fetch → dynamic import 대체 (설계 문서 §4.11)
-// Vite가 별도 청크로 분리하므로 h2y만 쓰는 사용자는 다운로드하지 않는다.
-// 1회 캐시 + 실패 시 캐시 리셋(재시도 가능). 데이터 없으면 y2h는 탐욕 파서 폴백으로 정상 동작.
-import { useEffect, useState } from 'react';
-import { setFrequencyData } from '../converter/y2h.js';
-import type { Direction } from '../lib/types';
+// Yale→한글 변환에 쓰는 빈도 데이터의 준비 상태. 방향이 Yale→한글이 되면 내려받기 시작한다
+import { useCallback, useEffect, useState } from 'react';
+import { frequencyTables, loadFrequencyData } from '@/lib/frequency-data';
+import type { Direction } from '@/lib/types';
 
-interface FreqJson {
-  u?: Record<string, number>;
-  b?: Record<string, number>;
-  w?: Record<string, number>;
-}
+export type DataStatus = 'loading' | 'ready' | 'failed';
 
-// allowJs 추론은 기본값(null)에서 파라미터를 null로 좁히므로 경계에서 시그니처를 명시 (원본 .js 수정 금지)
-const setFreq = setFrequencyData as unknown as (d: {
-  syllable?: object | null;
-  bigram?: object | null;
-  word?: object | null;
-}) => void;
-
-let _freqLoadPromise: Promise<boolean> | null = null;
-
-function loadFrequencyData(): Promise<boolean> {
-  if (_freqLoadPromise) return _freqLoadPromise;
-  _freqLoadPromise = import('../../data/syllable-freq.json')
-    .then((mod) => {
-      const data = (mod as { default: unknown }).default as FreqJson;
-      setFreq({ syllable: data.u || null, bigram: data.b || null, word: data.w || null });
-      return true;
-    })
-    .catch((err: unknown) => {
-      console.warn('[Yale] 빈도 데이터 로딩 실패, 기본 파서 사용:', err);
-      _freqLoadPromise = null; // 실패 시 다음 시도 가능하게
-      return false;
-    });
-  return _freqLoadPromise;
-}
-
-// 반환값 = freqVersion. 로드 완료 시 증가 → 출력 useMemo 의존성으로 재계산 트리거
-export function useFrequencyData(direction: Direction): number {
-  const [version, setVersion] = useState(0);
+export function useFrequencyData(direction: Direction): { status: DataStatus; retry(): void } {
+  const [status, setStatus] = useState<DataStatus>('loading');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (direction !== 'y2h') return;
+    if (direction !== 'y2h' || frequencyTables()) return;
     let cancelled = false;
-    void loadFrequencyData().then((ok) => {
-      if (ok && !cancelled) setVersion((v) => v + 1);
-    });
+    setStatus('loading');
+    loadFrequencyData().then(
+      () => {
+        if (!cancelled) setStatus('ready');
+      },
+      (err: unknown) => {
+        console.warn('[Yale] 빈도 데이터를 내려받지 못했습니다:', err);
+        if (!cancelled) setStatus('failed');
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [direction]);
+  }, [direction, attempt]);
 
-  return version;
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  // 한글→Yale에는 데이터가 필요 없다. 한글→Yale을 보는 동안 내려받기가 끝났을 수 있으므로 데이터가 있는지 직접 본다
+  const ready = direction !== 'y2h' || frequencyTables() !== null;
+  return { status: ready ? 'ready' : status, retry };
 }

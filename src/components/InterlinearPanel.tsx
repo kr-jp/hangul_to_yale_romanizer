@@ -26,8 +26,6 @@ export interface InterlinearPanelProps {
   glossEnabled: boolean;
   glosses: ReadonlyMap<string, string[]>;
   tabCopy: boolean; // タブ区切り — 행 복사의 탭 치환 여부 (Block에 전달)
-  // 빈도 데이터 로드 횟수 — 후보가 props 밖(엔진 상태)에서 바뀌므로 memo를 무효화하는 용도로만 받는다
-  dataVersion: number;
   onCopied?(): void; // 행 복사 시 호출 (히스토리 확정용)
   onGlossChange(lineKey: string, tokenIndex: number, value: string): void;
   // 머리 줄의 스위치 (참조 고정 — memo가 깨지지 않게)
@@ -60,9 +58,7 @@ function InterlinearPanel({
   const [expanded, setExpanded] = useState(0);
 
   const hidden = Math.max(0, lines.length - (expanded + INITIAL_BLOCKS));
-  // 빈도 데이터 로드(freqVersion) 등 props 외 요인으로 후보가 바뀌므로
-  // 의도적으로 useMemo 없이 매 렌더 계산 (원본 updateAll과 동일 타이밍. 후보는 엔진이 캐시).
-  // 꺼져 있으면 계산하지 않는다
+  // useMemo 없이 매 렌더 계산한다 (컴포넌트가 memo이고, 후보는 엔진이 캐시한다). 꺼져 있으면 계산하지 않는다
   const blocks = !visible
     ? []
     : lines.slice(0, lines.length - hidden).map((line) => {
@@ -75,7 +71,7 @@ function InterlinearPanel({
         } else {
           romas = tokens.map((tk) => convert(tk, opts));
         }
-        // 글로스 부착 + 토큰 수 패딩/절단 — 키 미스매치(줄 수정)는 빈칸으로 자연 무효화 (§2.2)
+        // 글로스 부착 + 토큰 수에 맞춰 채우거나 자름
         const raw = glosses.get(line) || [];
         const gloss = tokens.map((_, i) => raw[i] ?? '');
         return { line, tokens, romas, candidatesByWord, gloss };
