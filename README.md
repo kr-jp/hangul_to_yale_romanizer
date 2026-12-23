@@ -85,7 +85,7 @@ npm run typecheck
 npm run lint
 ```
 
-GitHub へのプッシュとプルリクエストでは、リント・型チェック・テスト・ビルドを GitHub Actions（`.github/workflows/ci.yml`）で自動的に確認します。
+GitHub へのプッシュとプルリクエストでは、リント・型チェック・テスト・ビルド・ブラウザテストを GitHub Actions（`.github/workflows/ci.yml`）で自動的に確認します。
 
 ---
 
