@@ -26,9 +26,21 @@ describe('하이픈류', () => {
       assert.equal(y2h(`${dash}(u)n`), '-(u)n');
     }
     assert.equal(y2h('1\u20133, 5 \u2013 7'), '1\u20133, 5 \u2013 7');
-    assert.equal(y2h('(7a\u2013d), 2001a\u2013c'), '(7a\u2013d), 2001a\u2013c'); // 번호의 범위
     assert.equal(y2h('mek-ta \u2013 ka-ta'), 'mek-ta \u2013 ka-ta');
     assert.equal(y2h('mek-ta\u2014ka-ta'), 'mek-ta\u2014ka-ta'); // 줄표는 문장부호
+  });
+
+  test('번호 범위의 대시는 그대로, 단위 뒤의 대시는 형태소 경계 (Yale→한글)', () => {
+    for (const dash of ['\u2012', '\u2013', '\u2212']) {
+      for (const range of ['(7a#d)', '2001a#c', '(5)a#c', '(3b#e),', '7A#D']) {
+        const text = range.replace('#', dash);
+        assert.equal(y2h(text), text);
+      }
+      for (const word of ['214m#nun', '5kg#i', '3m#i', '1992nyen#ey', 'ku]1#n', 'e1#ka']) {
+        assert.equal(y2h(word.replace('#', dash)), word.replace('#', '-'));
+      }
+    }
+    assert.equal(y2h('7a\u00ADd'), '7a-d'); // 줄 끝에서 나뉜 자리의 소프트 하이픈
   });
 
   test('한글→Yale에서는 원문의 대시를 그대로 둔다', () => {
