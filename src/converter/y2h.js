@@ -95,6 +95,67 @@ function isForeignSegment(raw) {
   return NON_YALE.test(raw.toLowerCase()) || ALL_CAPS.test(raw);
 }
 
+// text[from]부터 step 방향으로 pattern에 맞는 글자가 끝나는 자리
+function scanWhile(text, from, step, pattern) {
+  let i = from;
+  while (pattern.test(text[i] ?? '')) i += step;
+  return i;
+}
+
+// text[at]이 낱말에 붙은 괄호인가 — -(u)n, (n)un, kap(s)-i, ka-*(n). 형태소 표기의 괄호는 이 모양이고,
+// 떨어져 있는 괄호 속 자음은 쪽수 (p. 12)·통계 (p < .05)·예문 번호 (c) 등이다 (실제 논문에서 확인, 2026-12)
+// - 괄호 안은 로마자와 형태소 기호뿐이다. 띄어쓰기·숫자·마침표가 있으면 아니다 — t(24), Kim(n.d.)
+// - 괄호 앞이나 뒤에 '-'(앞은 '*'도) 또는 Yale 낱말이 바로 이어진다. 영어 낱말이면 아니다 — subject(s)
+const PAREN_INNER = /[a-zA-Z\-/~*?]/;
+const LETTER = /[a-zA-Z]/;
+function isAttachedParen(text, at) {
+  const opens = text[at] === '(';
+  if (!opens && text[at] !== ')') return false;
+  const step = opens ? 1 : -1;
+  const mate = scanWhile(text, at + step, step, PAREN_INNER);
+  if (text[mate] !== (opens ? ')' : '(')) return false;
+  const open = Math.min(at, mate);
+  const close = Math.max(at, mate);
+  const inner = text.slice(open + 1, close);
+  if (isForeignSegment(inner)) return false;
+  if (/[-*]/.test(text[open - 1] ?? '') || text[close + 1] === '-') return true;
+  // 괄호 안과 합쳐 모음이 있어야 낱말이다 — n(un)은 맞고 p(w)는 아니다
+  const isYaleWord = (word) => word !== '' && !isForeignSegment(word) && /[aeiou]/i.test(word + inner);
+  return isYaleWord(text.slice(scanWhile(text, open - 1, -1, LETTER) + 1, open))
+    || isYaleWord(text.slice(close + 1, scanWhile(text, close + 1, 1, LETTER)));
+}
+
+// run(text[start, end))이 숫자에 붙은 번호의 글자인가 — (1a), (5)a, 2001a와 범위·나열 (3a-c), (7a–e), (4b,e).
+// run 전체가 한 글자씩일 때만이다 (3a-ka, 3e.cel은 한국어). i가 있으면 번호로 보지 않는다 — 숫자에 바로 붙는
+// 한 글자 가운데 i만은 한국어로도 흔하다 (3i → 3이)
+const LABEL_LETTERS = /^[a-hj-z](?:[.\-][a-hj-z])*[.\-]*$/i;
+const LABEL_START = /(?:[0-9０-９]|[(（[][0-9０-９]+[)）\]])(?:[a-hj-z][-\u2012\u2013\u2212~〜～,，、/・])*$/i; // 대시는 input-text.ts와 같은 셋
+function isNumberLabel(text, start, end) {
+  // 앞쪽은 번호 하나가 들어갈 만큼만 본다 (긴 글에서 run마다 처음부터 훑지 않게)
+  return LABEL_LETTERS.test(text.slice(start, end)) && LABEL_START.test(text.slice(Math.max(0, start - 40), start));
+}
+
+// run이 줄머리의 번호로 본 표기(labels: 'a.', '(i)', 'A：' — lib/example-labels.ts)의 글자인가. text는 토큰 하나.
+// 번호 뒤에 구두점이나 본문이 바로 이어지기도 한다 — (i), (ii). a．Chelswu-ka
+function isListedLabel(text, start, end, labels) {
+  const from = Math.max(0, start - 1); // 여는 괄호
+  const close = scanWhile(text, end, 1, /['′’]/); // 닫는 괄호·쌍점·전각 마침표 (반각 '.'은 run에 들어 있다)
+  return labels.has(text.slice(from, end)) || labels.has(text.slice(from, close + 1));
+}
+
+// run(text[start, end))의 앞뒤 맥락 — 바로 닿은 문자, 그것이 낱말에 붙은 괄호인지, 번호의 글자인지.
+// 낱말에 붙은 괄호의 글자는 번호가 아니다 — -(i)na → -(이)나
+function contextAt(text, start, end, labels) {
+  const attachedBefore = isAttachedParen(text, start - 1);
+  return {
+    before: text[start - 1],
+    after: text[end],
+    attachedBefore,
+    attachedAfter: isAttachedParen(text, end),
+    label: isNumberLabel(text, start, end) || (!!labels && !attachedBefore && isListedLabel(text, start, end, labels)),
+  };
+}
+
 // run → 선두 기호(lead) + 본체(core) + 말미 기호(tail)
 function splitRun(run) {
   const lead = run.match(/^[.\-]+/)?.[0] ?? '';
@@ -135,15 +196,16 @@ export function yaleRunsIn(text) {
 }
 
 // Yale → 한글 메인 진입점. 줄/공백/구두점은 그대로 보존.
-// opts: { labial = true, keepHyphens = false, dict = null } — keepHyphens면 어절 내부 '-'(형태소 경계)를
-// 출력에 남긴다. dict는 사용자 사전 { segment: Map, whole: Map } (src/lib/user-dict.ts)
+// opts: { labial = true, keepHyphens = false, dict = null, labels = null } — keepHyphens면 어절 내부 '-'(형태소
+// 경계)를 출력에 남긴다. dict는 사용자 사전 { segment: Map, whole: Map } (src/lib/user-dict.ts).
+// labels는 줄머리의 번호로 본 표기의 집합 (src/lib/example-labels.ts) — 토큰별로 변환할 때만 쓴다
 export function reverseConvert(text, opts = {}) {
   if (!text || !text.trim()) return '';
   return text.replace(YALE_RUN, (run, offset) =>
-    parseYaleWord(run, opts, { before: text[offset - 1], after: text[offset + run.length] }));
+    parseYaleWord(run, opts, contextAt(text, offset, offset + run.length, opts.labels)));
 }
 
-// Yale run 1개 → 최선의 한글 1개 (rankRun의 1위). ctx = run 바로 앞뒤 문자 (괄호 인접 판정용)
+// Yale run 1개 → 최선의 한글 1개 (rankRun의 1위). ctx = run 앞뒤의 맥락 (contextAt)
 export function parseYaleWord(word, opts = {}, ctx = {}) {
   return rankRun(word, opts, ctx)[0]?.hangul ?? '';
 }
@@ -162,7 +224,7 @@ export function parseYaleWordCandidates(word, opts = {}, k = 5) {
   const m = runs[0];
   const prefix = word.slice(0, m.index);
   const suffix = word.slice(m.index + m[0].length);
-  const all = rankRun(m[0], opts, { before: prefix.slice(-1), after: suffix.charAt(0) });
+  const all = rankRun(m[0], opts, contextAt(word, m.index, m.index + m[0].length, opts.labels));
   const candidates = syllableFreq && bigramFreq ? all.slice(0, k) : all.slice(0, 1);
   if (!prefix && !suffix) return candidates;
   return candidates.map((c) => ({ ...c, hangul: prefix + c.hangul + suffix }));
@@ -175,26 +237,29 @@ export function parseYaleWordCandidates(word, opts = {}, k = 5) {
 // - 구간별 후보를 빔으로 결합(점수 = 구간 점수의 합)하므로 하이픈이 든 어절도 후보를 고를 수 있다.
 //   1위는 구간별 최선의 연결과 같다 — 경계 바이그램을 더해도 정확도가 오르지 않아 넣지 않음 (실측)
 // - 자음만의 구간은 앞 음절의 종성으로 결합(ka-ss-ta → 갔다). 결합할 수 없거나 keepHyphens에서 '-' 뒤에
-//   오면, 형태소 표기 맥락(하이픈·괄호 인접, 하이픈 없는 숫자 인접 제외)의 소문자에 한해 자모로 쓴다
-//   (-(u)n → -(으)ㄴ, ka-ss-ta → 가-ㅆ-다, ku]-n1 → 그]-ㄴ1). 그 밖에는 원문 그대로(NP, pp., 214m)
+//   오면, 형태소 표기 맥락(하이픈이나 낱말에 붙은 괄호에 인접, 하이픈 없는 숫자 인접 제외)의 소문자에 한해
+//   자모로 쓴다 (-(u)n → -(으)ㄴ, ka-ss-ta → 가-ㅆ-다, ku]-n1 → 그]-ㄴ1). 그 밖에는 원문 그대로
+//   (NP, pp., (p. 12), 214m)
 // - Yale에 없는 글자가 든 구간(John)·대문자 약어(IP)는 원문 그대로. 숫자가 바로 붙은 단독 e는
-//   공범주 표기(e1)로 보고 그대로 둔다
+//   공범주 표기(e1)로 보고 그대로 둔다. 번호의 글자(1a, 줄머리의 a.)도 그대로
 // - opts.dict(사용자 사전)가 있으면 사전 항목이 엔진 결과보다 우선 (사전 형식은 user-dict.ts)
 // 후보: { hangul, score, parts, dict } — parts는 구간별 출력(자음 구간은 자모·원문), 사전 문자열을 그대로
 //   쓴 경우 null. dict는 사전 항목이 쓰였는지
-// ctx.before/after: run 바로 앞뒤의 문자 (run은 최장 일치이므로 로마자·'.'·'-'는 오지 않는다)
+// ctx: contextAt의 값 (run은 최장 일치이므로 before/after에 로마자·'.'·'-'는 오지 않는다)
 function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, ctx = {}) {
   const pb = /[()]/.test(ctx.before || '');
-  const pa = /[()]/.test(ctx.after || '');
+  const attB = !!ctx.attachedBefore;
+  const attA = !!ctx.attachedAfter;
   const db = /\d/.test(ctx.before || '');
   const da = /\d/.test(ctx.after || '');
   const cache = cacheFor(dict);
-  const key = [labial, keepHyphens, pb, pa, db, da].map(Number).join('') + '|' + run;
+  const label = !!ctx.label;
+  const key = [labial, keepHyphens, pb, attB, attA, db, da, label].map(Number).join('') + '|' + run;
   const cached = cache.get(key);
   if (cached) return cached;
 
   const { lead, core, tail } = splitRun(run);
-  let result = [{ hangul: run, score: 0 }]; // 기호만으로 된 run('-', '...')과 공범주 e는 그대로
+  let result = [{ hangul: run, score: 0 }]; // 기호만으로 된 run('-', '...')과 공범주 e, 번호의 글자는 그대로
   if (core) {
     const pieces = core.split(/([.\-]+)/); // 짝수 인덱스 = 구간, 홀수 인덱스 = 경계 기호
     const lastIdx = pieces.length - 1;
@@ -205,6 +270,9 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
       result = [{ hangul: lead + wordValue + tail, score: 0, parts: null, dict: true }];
     } else if (!forced && !lead && !tail && da && core === 'e') {
       // 공범주 e₁ — PDF에서 복사하면 아래첨자가 일반 숫자가 된다 (어1이 되지 않게)
+    } else if (!forced && label && !pieces.some((p) => dict?.segment?.has(p.toLowerCase()))) {
+      // 번호의 글자 (1a) — 사전에 있는 글자이면 아래에서 사전대로
+      result = [{ hangul: run, score: 0, parts: pieces.filter((_, i) => i % 2 === 0) }];
     } else {
       // raw: 직전 구간이 변환되지 않고 원문 그대로 남았는지 (경계 기호 출력 판정용)
       let beam = [{ hangul: '', score: 0, raw: false, parts: [], dict: false }];
@@ -266,15 +334,15 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
           // 숫자에 붙은 자음은 단위·기호(214m)로 본다. 단 하이픈 뒤의 형태소에 붙은 숫자는 지표(-n1)
           const edgeDigit = (i === 0 && db) || (i === lastIdx && da && !hyphenCtx);
           const morph = !edgeDigit && (hyphenBefore || (pieces[i + 1] || '').includes('-')
-            || (i === 0 && (lead.includes('-') || pb))
-            || (i === lastIdx && (tail.includes('-') || pa)));
-          const jamo = morph && raw === seg ? consonantJamo(seg) : null;
+            || (i === 0 && (lead.includes('-') || attB))
+            || (i === lastIdx && (tail.includes('-') || attA)));
+          const forcedPart = forced ? forced[i / 2] : undefined;
+          const ownJamo = consonantJamo(seg);
+          // 사전 값이 이 자음의 자모이면 맥락과 관계없이 자모로 쓴다 ((n)을 ㄴ으로 고친 경우)
+          const jamo = (morph && raw === seg) || (forcedPart !== undefined && forcedPart === ownJamo) ? ownJamo : null;
           const natural = jamo || raw;
           // 사전 값이 이 자음의 자모·원문과 다르면 그 문자열을 그대로 쓴다
-          const forcedPart = forced ? forced[i / 2] : undefined;
-          const literal = forcedPart !== undefined && forcedPart !== natural && forcedPart !== consonantJamo(seg)
-            ? forcedPart
-            : null;
+          const literal = forcedPart !== undefined && forcedPart !== natural ? forcedPart : null;
           beam = topCandidates(beam.map((b) => {
             const parts = [...b.parts, literal ?? natural];
             if (literal !== null) {

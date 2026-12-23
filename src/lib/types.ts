@@ -53,12 +53,13 @@ export interface WordEditor {
 }
 
 // 변환 엔진에 넘기는 형식. keepHyphens는 y2h 전용 표시 설정이라 히스토리에는 저장하지 않는다.
-// dict(사용자 사전)도 y2h 전용 — h2y 변환은 무시
+// dict(사용자 사전)와 labels(줄머리의 번호로 본 표기, example-labels.ts)도 y2h 전용 — h2y 변환은 무시
 export interface ConvertOpts {
   sep: string;
   labial: boolean;
   keepHyphens?: boolean;
   dict?: UserDict | null;
+  labels?: ReadonlySet<string> | null;
 }
 
 // 히스토리에 저장하는 옵션 (이 키명·순서 그대로 — 히스토리 dedup이 JSON.stringify 비교)

@@ -12,6 +12,8 @@ globalThis.self = { onmessage: null, postMessage: (msg) => posted.push(msg) };
 await import('../src/lib/convert.worker.ts');
 const { buildFormattedOutput } = await import('../src/lib/convert-pipeline.ts');
 const { dictFromJSON } = await import('../src/lib/user-dict.ts');
+const { findLabels } = await import('../src/lib/example-labels.ts');
+const { splitLines } = await import('../src/lib/input-text.ts');
 
 let seq = 0;
 // useConvertedOutput이 보내는 메시지 그대로 (postMessage처럼 구조적 복제를 거친다)
@@ -66,6 +68,9 @@ describe('Worker 경로 = 동기 경로', () => {
   }
   cases.push(['h2y 구분자·양순음 끔', { text: H2Y, direction: 'h2y', format: 'plain', opts: { sep: '·', labial: false, keepHyphens: false, dict: null } }]);
   cases.push(['y2h 사용자 사전·하이픈 표시', { text: Y2H, direction: 'y2h', format: 'plain', opts: { sep: '', labial: true, keepHyphens: true, dict } }]);
+  const LABELED = '(1) a. Mina-ka ka-ss-ta\n    b. Mina-ka ca-ss-ta';
+  const labeled = { ...base.opts, labels: new Set(findLabels(splitLines(LABELED, 'y2h'))) };
+  cases.push(['y2h 줄머리의 번호', { text: LABELED, direction: 'y2h', format: 'plain', opts: labeled }]);
   cases.push(['y2h 예전 공유 URL의 선택', { text: Y2H, direction: 'y2h', format: 'markdown', overrides: new Map([['Chelswu-ka', '철수가']]) }]);
   cases.push([
     'h2y 글로스 (Plain·LaTeX)',
@@ -91,5 +96,10 @@ describe('Worker 경로 = 동기 경로', () => {
   test('사용자 사전이 실제로 적용된 결과', async () => {
     const out = await viaWorker({ ...base, text: 'Mali-nun aphu-n', direction: 'y2h', format: 'plain', opts: { ...base.opts, dict } });
     assert.equal(out, '마리는 아픈');
+  });
+
+  test('줄머리의 번호가 실제로 그대로 남은 결과', async () => {
+    const out = await viaWorker({ ...base, text: LABELED, direction: 'y2h', format: 'plain', opts: labeled });
+    assert.equal(out, '(1) a. 미나가 갔다\n    b. 미나가 잤다');
   });
 });

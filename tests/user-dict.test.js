@@ -77,6 +77,51 @@ describe('고친 결과 → 사전 규칙 (빈도 데이터 주입)', () => {
     assert.deepEqual(learnCorrection('John-un', '존-은', opts()), segment('john', '존'));
   });
 
+  test('원문 그대로 둔 자음을 자모로 고치면 결과가 바뀌고, 원문으로 되돌릴 수 있다', () => {
+    for (const [token, fixed] of [['(n)', '(ㄴ)'], ['[l],', '[ㄹ],'], ['ss', 'ㅆ']]) {
+      assert.equal(parseYaleWordCandidates(token, opts())[0].hangul, token);
+      const jamo = fixed.replace(/[^ㄱ-ㅎ]/g, '');
+      const key = token.replace(/[^a-z]/g, '');
+      const learned = learnCorrection(token, jamo, opts());
+      assert.deepEqual(learned, whole(key, jamo));
+      const o = opts(applyChange(EMPTY_DICT, learned));
+      assert.equal(parseYaleWordCandidates(token, o)[0].hangul, fixed);
+      assert.equal(planCorrection(token, key, o).kind, 'revert');
+    }
+  });
+
+  test('번호로 보고 그대로 둔 글자를 고치면 결과가 바뀌고, 원문으로 되돌리면 항목이 지워진다', () => {
+    for (const [token, text, value, fixed] of [['3e', 'e', '어', '3어'], ['(1a),', 'a', '아', '(1아),'], ['(3a-c)', 'a-c', '앚', '(3앚)']]) {
+      assert.equal(parseYaleWordCandidates(token, opts())[0].hangul, token);
+      assert.equal(describeToken(token, opts()).prefill, text);
+      const p = planCorrection(token, value, opts());
+      assert.equal(p.defaultScope, 'whole'); // 구간 일치로 기억하면 다른 번호의 범위(3a-c)까지 바뀐다
+      for (const change of [p.whole, p.segment].filter(Boolean)) {
+        const o = opts(applyChange(EMPTY_DICT, change));
+        assert.equal(parseYaleWordCandidates(token, o)[0].hangul, fixed);
+        const back = planCorrection(token, text, o);
+        assert.equal(back.kind, 'revert');
+        assert.deepEqual(applyChange(o.dict, back.revert), EMPTY_DICT);
+      }
+    }
+  });
+
+  test('줄머리의 번호로 보고 그대로 둔 글자도 고치고 되돌릴 수 있다', () => {
+    const labels = new Set(['a.', '(i)']);
+    for (const [token, text, value, fixed] of [['a.', 'a', '아', '아.'], ['(i)', 'i', '이', '(이)']]) {
+      const before = opts(null, { labels });
+      assert.equal(parseYaleWordCandidates(token, before)[0].hangul, token);
+      assert.equal(describeToken(token, before).prefill, text);
+      const p = planCorrection(token, value, before);
+      assert.equal(p.defaultScope, 'whole');
+      const after = opts(applyChange(EMPTY_DICT, p.whole), { labels });
+      assert.equal(parseYaleWordCandidates(token, after)[0].hangul, fixed);
+      const back = planCorrection(token, text, after);
+      assert.equal(back.kind, 'revert');
+      assert.deepEqual(applyChange(after.dict, back.revert), EMPTY_DICT);
+    }
+  });
+
   test('토큰의 구두점·앞뒤 하이픈까지 입력해도 떼어 낸다', () => {
     assert.deepEqual(learnCorrection('kulemulo,', '그러므로,', opts()), segment('kulemulo', '그러므로'));
     assert.deepEqual(learnCorrection('-ko', '-구', opts()), whole('ko', '구'));
