@@ -126,19 +126,22 @@ export default function IOPanels({
     reader.readAsText(file);
   }
 
-  // 출력 textarea 전용 — Plain + タブ区切り ON일 때만 칸을 탭으로 (lib/clipboard toClipboardText).
+  // 출력에서 고른 부분을 복사할 텍스트 — Plain + タブ区切り ON일 때만 칸을 탭으로 (lib/clipboard toClipboardText).
   // 전체를 골랐으면 복사 버튼과 같게 글로스·번역 블록은 표로 만든다. 일부만 골랐으면 구조를 알 수 없어 공백 치환 (번역 줄은 빼고)
   // (변환 중이면 보이는 것은 직전 결과라 지금 입력으로 만든 표와 다를 수 있어 공백 치환)
+  function selectedText(el: HTMLTextAreaElement): string {
+    const { value, selectionStart: s, selectionEnd: e } = el;
+    const sel = value.slice(s, e);
+    if (!sel) return '';
+    const table = sel === value && !pending ? glossTable : () => tabbedSelection(value, s, e, translationRows());
+    return toClipboardText(sel, format, tabCopy, table);
+  }
+
   function autoCopySelected(el: HTMLTextAreaElement) {
     window.clearTimeout(autoCopyTimer.current);
     autoCopyTimer.current = window.setTimeout(() => {
-      const s = el.selectionStart;
-      const e = el.selectionEnd;
-      const sel = e > s ? el.value.slice(s, e) : '';
-      if (!sel) return;
-      const table =
-        sel === el.value && !pending ? glossTable : () => tabbedSelection(el.value, s, e, translationRows());
-      const text = toClipboardText(sel, format, tabCopy, table);
+      const text = selectedText(el);
+      if (!text) return;
       onCopied?.();
       void copyText(text).then((ok) => toast(t(ok ? 'copied' : 'copyFailed'), { duration: 2000 }));
     }, 10);
@@ -228,6 +231,14 @@ export default function IOPanels({
               // H1: h2y 출력=Yale=mono(탭 정렬 가치), y2h 출력=한글=sans
               isY2H ? 'font-sans' : 'font-mono',
             )}
+            // Ctrl+C·복사 메뉴도 자동 복사와 같은 내용으로 — 맡겨 두면 방금 복사한 탭 구분을 공백 구분으로 덮어쓴다
+            onCopy={(e) => {
+              const text = selectedText(e.currentTarget);
+              if (!text) return;
+              e.preventDefault();
+              e.clipboardData.setData('text/plain', text);
+              onCopied?.();
+            }}
             onMouseUp={(e) => autoCopySelected(e.currentTarget)}
             onTouchEnd={(e) => autoCopySelected(e.currentTarget)}
             onKeyUp={(e) => {

@@ -75,8 +75,9 @@ export function formatSingleExample(tokens, romas, format, { numbered = 0, examp
     }
     case 'plain':
     default: {
+      // 번호는 예문의 첫 줄(원문) 앞에 — 글로스를 단 예문과 같은 자리 (예전에는 둘째 줄에 붙었다)
       const num = number ? `(${number}) ` : '';
-      return tokens.join(' ') + '\n' + num + romas.join(' ');
+      return num + tokens.join(' ') + '\n' + romas.join(' ');
     }
   }
 }
