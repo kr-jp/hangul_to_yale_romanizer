@@ -64,6 +64,15 @@ npm test
 node --test tests/*.test.js
 ```
 
+### ブラウザテスト
+
+コピー・ファイルのドロップ・保存・共有リンクなど、画面でしか確かめられない動作は、公開するものと同じビルド結果を Chromium で開いて確認します（`tests/browser/`、[Playwright](https://playwright.dev/) を使用）。
+
+```bash
+npx playwright install chromium  # 初回と Playwright を更新したとき
+npm run test:browser
+```
+
 ### 型チェック
 
 ```bash
@@ -76,7 +85,7 @@ npm run typecheck
 npm run lint
 ```
 
-GitHub へのプッシュとプルリクエストでは、リント・型チェック・テスト・ビルドを GitHub Actions（`.github/workflows/ci.yml`）で自動的に確認します。
+GitHub へのプッシュとプルリクエストでは、リント・型チェック・テスト・ビルド・ブラウザテストを GitHub Actions（`.github/workflows/ci.yml`）で自動的に確認します。
 
 ---
 

@@ -4,5 +4,7 @@
 .claude/
 node_modules/
 dist/
+# 브라우저 테스트가 실패했을 때의 기록 (Playwright)
+test-results/
 # 빌드 시 생성 (scripts/gen-third-party-licenses.mjs)
 public/third-party-licenses.txt
