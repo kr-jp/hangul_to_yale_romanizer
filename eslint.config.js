@@ -37,4 +37,10 @@ export default defineConfig([
     files: ['tests/**'],
     rules: { 'no-useless-assignment': 'off', '@typescript-eslint/no-unused-vars': 'off' },
   },
+  {
+    // 브라우저 테스트에서 await을 빠뜨리면 아무것도 확인하지 않은 채 통과한다 (타입 정보가 있어야 찾을 수 있다)
+    files: ['tests/browser/**'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
 ]);
