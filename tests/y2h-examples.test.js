@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { reverseConvert, parseYaleWordCandidates, setFrequencyData } from '../src/converter/y2h.js';
+import { isUncertain, reverseConvert, parseYaleWordCandidates, setFrequencyData } from '../src/converter/y2h.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -106,5 +106,14 @@ describe('자작 예문 회귀 (빈도 데이터 주입)', () => {
       const cands = parseYaleWordCandidates(yale, {}, 5).map((c) => c.hangul);
       assert.ok(cands.includes(hangul), `${yale}: ${cands.join(', ')}`);
     }
+  });
+
+  // 가중치나 빈도 데이터를 바꿔 점수의 크기가 달라지면 여기서 드러난다 (y2h.js UNCERTAIN_GAP)
+  test('점선 밑줄은 바르게 변환된 예문에는 드물고, 문맥이 필요한 동형어에는 붙는다', () => {
+    const words = [...SEGMENTED, ...UNSEGMENTED].flatMap(([yale]) => yale.split(' '));
+    const marked = words.filter((w) => isUncertain(w));
+    assert.ok(marked.length <= words.length * 0.05, marked.join(' '));
+    // 그러므로 / 그럼으로는 점수 차가 커서 놓친다 (알려진 한계)
+    for (const [yale] of AMBIGUOUS) assert.equal(isUncertain(yale), yale !== 'kulemulo', yale);
   });
 });

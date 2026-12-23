@@ -63,6 +63,8 @@ const BI_MISS_BASE = -13.0;
 const BEAM_K = 5;
 const W_WORD_2 = 1.5;
 const W_WORD_3 = 3.5;
+// 1·2위 후보의 점수 차가 이보다 작으면 틀리기 쉬운 어절로 본다 (isUncertain). 위의 가중치나 빈도 데이터를 바꾸면 다시 잰다
+const UNCERTAIN_GAP = 4;
 
 // 최장 일치로 토큰 추출
 function matchYaleToken(str, pos, tokenSet) {
@@ -228,6 +230,22 @@ export function parseYaleWordCandidates(word, opts = {}, k = 5) {
   const candidates = syllableFreq && bigramFreq ? all.slice(0, k) : all.slice(0, 1);
   if (!prefix && !suffix) return candidates;
   return candidates.map((c) => ({ ...c, hangul: prefix + c.hangul + suffix }));
+}
+
+// 틀리기 쉬운 어절인가 — 나란히 보기의 점선 밑줄. 1·2위 후보의 점수 차가 작으면 그렇다고 본다.
+// 단 1위만 단어 목록에 있으면(드라마 / 들아마) 아니다. 후보가 둘 이상인 어절은 전체의 절반이 넘어(하이픈이 없으면
+// 72~77%) 그것만으로는 표시가 뜻을 잃는다. 이 기준은 어절의 4~13%에 붙고 틀린 어절의 80~87%를 잡는다 (data/README.md)
+// 목록은 어절 전체로만 본다. '-'로 나뉜 부분끼리 견주면 tulama-lul에는 안 붙지만, 어간이 목록에 없는
+// ile-ha-n(이러한)·cwuki-ko(죽이고)의 오류를 놓친다 (잡는 비율이 하이픈이 있을 때 66~70%로 떨어진다)
+export function isUncertain(word, opts = {}) {
+  // '-'를 남긴 결과(가-ㅆ-다)는 단어 목록과 견줄 수 없으므로 이어 쓴 결과로 본다
+  const [first, second] = parseYaleWordCandidates(word, { ...opts, keepHyphens: false }, 2);
+  if (!second || first.score - second.score >= UNCERTAIN_GAP) return false;
+  return !isListedWord(first.hangul) || isListedWord(second.hangul);
+}
+
+function isListedWord(text) {
+  return wordFreq?.[text.replace(/[^가-힣]/g, '')] !== undefined;
 }
 
 // Yale run 1개 → 점수 내림차순 한글 후보 (최소 1개, 최대 BEAM_K개).
