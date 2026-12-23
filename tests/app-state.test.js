@@ -31,6 +31,7 @@ const run = (state, ...actions) => actions.reduce(appReducer, state);
 const link = (share) =>
   '#s=' + encodeShareState({ d: 'h2y', i: '', l: true, s: '', se: false, il: true, f: 'plain', n: false, ...share });
 const gloss = (lineKey, tokenIndex, value) => ({ type: 'SET_GLOSS', lineKey, tokenIndex, value });
+const translation = (lineKey, value) => ({ type: 'SET_TRANSLATION', lineKey, value });
 // 새로고침 — 초안을 저장하고 다시 연다
 const reload = (state, hash) => {
   assert.ok(writeDraftRaw(toDraft(state)));
@@ -44,15 +45,17 @@ beforeEach(() => {
 });
 
 describe('초안 — 새로고침해도 하던 작업이 이어진다', () => {
-  test('입력·글로스·옵션·이번 세션의 사전·다른 방향의 입력과 글로스', () => {
+  test('입력·글로스·번역·옵션·이번 세션의 사전·다른 방향의 입력과 글로스와 번역', () => {
     const state = run(
       open(),
       { type: 'SET_INPUT', value: '  나는 밥을 먹었다.\n\n철수가 왔다', caret: 0 },
       gloss('나는 밥을 먹었다.', 0, '나-TOP'),
       gloss('나는 밥을 먹었다.', 2, '먹-PST-DECL'),
+      translation('철수가 왔다', 'Cheolsu came.'),
       { type: 'SET_DIRECTION', value: 'y2h' },
       { type: 'SET_INPUT', value: 'Mali-nun wass-ta', caret: 16 },
       gloss('Mali-nun wass-ta', 0, 'Mary-TOP'),
+      translation('Mali-nun wass-ta', 'Mary came.'),
       { type: 'CHANGE_SESSION_DICT', change: { add: [{ scope: 'segment', key: 'mali', value: '마리' }] } },
       {
         type: 'SET_OPTION',
@@ -62,10 +65,11 @@ describe('초안 — 새로고침해도 하던 작업이 이어진다', () => {
     );
     const again = reload(state);
     assert.deepEqual(again, { ...state, drafts: { h2y: state.drafts.h2y, y2h: '' } });
-    // 방향을 바꾸면 다른 방향의 입력과 글로스도 그대로 있다
+    // 방향을 바꾸면 다른 방향의 입력과 글로스와 번역도 그대로 있다
     const h2y = appReducer(again, { type: 'SET_DIRECTION', value: 'h2y' });
     assert.equal(h2y.input, '  나는 밥을 먹었다.\n\n철수가 왔다');
     assert.deepEqual(h2y.glosses.get('나는 밥을 먹었다.'), ['나-TOP', '', '먹-PST-DECL']);
+    assert.equal(h2y.translations.get('철수가 왔다'), 'Cheolsu came.');
   });
 
   test('비운 입력도 비운 채로 — 지운 내용이 되살아나지 않는다', () => {
@@ -81,11 +85,11 @@ describe('초안 — 새로고침해도 하던 작업이 이어진다', () => {
       assert.equal(state.direction, 'y2h', bad);
       assert.equal(state.input, '', bad);
     }
-    session.setItem('yaleDraftV1', '{"state":{"d":"h2y","i":7,"g":{"가":5}},"other":{}}');
+    session.setItem('yaleDraftV1', '{"state":{"d":"h2y","i":7,"g":{"가":5},"t":{"가":["x"]}},"other":{}}');
     const state = open();
     assert.equal(state.input, '');
     assert.equal(state.drafts.y2h, '');
-    assert.equal(state.glosses.size, 0);
+    assert.equal(state.glosses.size + state.translations.size, 0);
   });
 
   test('저장하지 못하면 예전 초안을 지운다 — 새로고침에서 옛 입력이 나오지 않게', () => {
@@ -172,6 +176,22 @@ describe('기록 복원', () => {
     assert.equal(state.glossEnabled, false);
   });
 
+  test('번역도 글로스와 따로 — 번역이 있는 기록이면 그때의 번역으로, 없으면 지금 번역을 둔다', () => {
+    const before = run(
+      open(),
+      { type: 'SET_INPUT', value: '나는 밥을 먹었다\n철수가 왔다', caret: 0 },
+      gloss('철수가 왔다', 0, 'NEW'),
+      translation('나는 밥을 먹었다', 'NEW'),
+      translation('철수가 왔다', 'NEW'),
+    );
+    const restored = appReducer(before, { type: 'RESTORE_HISTORY', item: item({ translations: { '철수가 왔다': 'OLD' } }) });
+    assert.deepEqual([...restored.translations], [['철수가 왔다', 'OLD']]);
+    assert.deepEqual(restored.glosses.get('철수가 왔다'), ['NEW', '']);
+    assert.equal(restored.glossEnabled, true);
+    const kept = appReducer(before, { type: 'RESTORE_HISTORY', item: item({ glosses: { '철수가 왔다': ['OLD', ''] } }) });
+    assert.deepEqual([...kept.translations.values()], ['NEW', 'NEW']);
+  });
+
   test('다른 방향의 기록이면 지금 입력은 그 방향에 보관한다', () => {
     const state = run(
       open(),
@@ -188,7 +208,7 @@ describe('공유 형식', () => {
   test('기본값인 선택 키는 싣지 않는다 (예전 링크와 같은 모양)', () => {
     const state = run(open(), { type: 'SET_INPUT', value: '가', caret: 1 });
     assert.equal(
-      JSON.stringify(toShareState(state, { sep: '', glosses: {}, dict: EMPTY_DICT })),
+      JSON.stringify(toShareState(state, { sep: '', glosses: {}, translations: {}, dict: EMPTY_DICT })),
       '{"d":"h2y","i":"가","l":true,"s":"","se":false,"il":true,"f":"plain","n":false}',
     );
   });
@@ -200,17 +220,24 @@ describe('공유 형식', () => {
       { type: 'SET_DIRECTION', value: 'y2h' },
       { type: 'SET_INPUT', value: 'Mali-nun ki-ka', caret: 14 },
       gloss('Mali-nun ki-ka', 1, 'height-NOM'),
+      translation('Mali-nun ki-ka', 'Mary is ‘tall’'),
       { type: 'SET_OPTION', patch: { glossEnabled: true, keepHyphens: true } },
     );
-    const share = toShareState(state, { sep: '', glosses: { 'Mali-nun ki-ka': ['', 'height-NOM'] }, dict });
+    const share = toShareState(state, {
+      sep: '',
+      glosses: { 'Mali-nun ki-ka': ['', 'height-NOM'] },
+      translations: { 'Mali-nun ki-ka': 'Mary is ‘tall’' },
+      dict,
+    });
     const opened = open('#s=' + encodeShareState(share));
     assert.deepEqual(opened, { ...state, sessionDict: dict, drafts: { h2y: '', y2h: '' } });
     assert.deepEqual(decodeShareState('', '#s=' + encodeShareState(share)), share);
   });
 
-  test('PDF 글자를 정리하지 않던 때의 링크에서도 글로스를 찾는다', () => {
+  test('PDF 글자를 정리하지 않던 때의 링크에서도 글로스와 번역을 찾는다', () => {
     const line = '학생\u2011이 왔다';
-    const state = open(link({ i: line, ge: true, g: { [line]: ['student-NOM', 'come-PST-DECL'] } }));
+    const state = open(link({ i: line, ge: true, g: { [line]: ['student-NOM', 'come-PST-DECL'] }, t: { [line]: 'T' } }));
     assert.deepEqual(splitLines(state.input, 'h2y').map((l) => state.glosses.get(l)), [['student-NOM', 'come-PST-DECL']]);
+    assert.deepEqual(splitLines(state.input, 'h2y').map((l) => state.translations.get(l)), ['T']);
   });
 });

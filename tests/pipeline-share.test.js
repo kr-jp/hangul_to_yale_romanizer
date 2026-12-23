@@ -1,9 +1,11 @@
-// 변환 옵션과 공유·백업용 글로스 (src/lib/convert-pipeline.ts getOpts·collectShareGlosses) (2026-12-12)
+// 변환 옵션과 공유·백업용 글로스·번역 (src/lib/convert-pipeline.ts getOpts·collectShareGlosses·collectShareTranslations) (2026-12-12)
 // - getOpts: 구분자는 켰을 때만, 첫 글자만. 공유 URL의 s·히스토리의 sep가 이 값이다
-// - collectShareGlosses: 지금 입력에 있는 줄의, 내용이 있는 글로스만 (같은 줄은 한 번). 공유 URL의 g·백업에 들어간다
+// - collectShareGlosses: 지금 입력에 있는 줄의, 내용이 있는 글로스만 (같은 줄은 한 번). 공유 URL의 g·백업에 들어간다.
+//   번역(collectShareTranslations, 공유 URL의 t)도 같다
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectShareGlosses, getOpts, splitLines } from '../src/lib/convert-pipeline.ts';
+import { collectShareGlosses, collectShareTranslations, getOpts, splitLines } from '../src/lib/convert-pipeline.ts';
+import { buildBackup } from '../src/lib/download.ts';
 
 describe('getOpts', () => {
   test('구분자는 켰을 때만, 첫 글자만', () => {
@@ -50,4 +52,18 @@ describe('collectShareGlosses', () => {
     const glosses = new Map([['toString', ['x']]]);
     assert.deepEqual(collectShareGlosses(['toString'], glosses), { toString: ['x'] });
   });
+});
+
+test('collectShareTranslations — 지금 입력에 있는 줄의, 내용이 있는 번역만', () => {
+  const lines = splitLines('철수가 왔다\n영희가 왔다\n철수가 왔다\ntoString');
+  const translations = new Map([['철수가 왔다', 'Cheolsu came.'], ['영희가 왔다', ' '], ['지운 줄', 'x'], ['toString', 'y']]);
+  assert.deepEqual(collectShareTranslations(lines, translations), { '철수가 왔다': 'Cheolsu came.', toString: 'y' });
+  assert.deepEqual(collectShareTranslations(lines, new Map()), {});
+});
+
+test('백업 — 번역은 글로스 다음에', () => {
+  const backup = buildBackup({ opts: {}, wordOverrides: new Map(), glosses: { 가: ['a'] }, translations: { 가: 'A' } });
+  const keys = Object.keys(backup);
+  assert.equal(keys.indexOf('translations'), keys.indexOf('glosses') + 1);
+  assert.deepEqual(backup.translations, { 가: 'A' });
 });

@@ -4,10 +4,12 @@
 // - 글로스 3행 블록은 표(TSV)로 직접 만든다. 공백을 탭으로 바꾸면 번호를 켰을 때·가운데 칸이 빈 글로스·공백이 든 글로스에서
 //   행마다 칸 수가 달라져 Word 표·Excel에 붙이면 열이 어긋났다
 // - 글로스가 없으면 예전과 바이트 동일
+// - 번역 줄은 단어마다 탭으로 나누지 않는다 — 전체·예문 행·일부 선택 모두 (2026-12-23)
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { exampleClipboardText, toClipboardText } from '../src/lib/clipboard.ts';
+import { exampleClipboardText, tabbedSelection, toClipboardText } from '../src/lib/clipboard.ts';
 import { buildFormattedOutput, buildGlossTable } from '../src/lib/convert-pipeline.ts';
+import { quoteTranslation } from '../src/lib/gloss-format.js';
 
 const OPTS = { sep: '', labial: true, keepHyphens: false };
 const NO_OVERRIDES = new Map();
@@ -19,15 +21,15 @@ const legacy = (text) => text.replace(/[^\S\r\n]+/g, '\t');
 const columns = (text) => text.split('\n').map((row) => row.split('\t').length);
 
 // 복사 버튼 (App.tsx handleCopy와 같은 조합)
-function mainCopy(text, glossMap, { numbered = false, tabCopy = true, enabled = true } = {}) {
-  const gloss = { enabled, map: glossMap };
+function mainCopy(text, glossMap, { numbered = false, tabCopy = true, enabled = true, translations } = {}) {
+  const gloss = { enabled, map: glossMap, translations };
   const output = buildFormattedOutput(text, OPTS, 'plain', numbered, 'h2y', NO_OVERRIDES, gloss);
   return toClipboardText(output, 'plain', tabCopy, () =>
     buildGlossTable(text, OPTS, numbered, 'h2y', NO_OVERRIDES, gloss),
   );
 }
-const rowCopy = (gloss, { numbered = false, tabCopy = true, format = 'plain' } = {}) =>
-  exampleClipboardText(TOKENS, ROMAS, gloss, format, { numbered, exampleIndex: 2, tabCopy });
+const rowCopy = (gloss, { numbered = false, tabCopy = true, format = 'plain', translation } = {}) =>
+  exampleClipboardText(TOKENS, ROMAS, gloss, format, { numbered, exampleIndex: 2, tabCopy, translation });
 
 describe('toClipboardText', () => {
   test('개행은 그대로, 공백 run(탭 포함)은 탭 하나', () => {
@@ -116,6 +118,52 @@ describe('글로스가 없으면 예전과 같다', () => {
     assert.equal(mainCopy(LINE, gloss.map, { numbered: true, tabCopy: false }), output);
     assert.equal(rowCopy(cells, { numbered: true, tabCopy: false }), '(3) 철수가 밥을 먹었다\nchelswuka papul mekessta\nCheolsu-NOM  eat-PST');
     assert.match(rowCopy(cells, { format: 'latex' }), /^\\begin\{exe\}/);
+  });
+});
+
+describe('번역 줄은 나누지 않는다 (Plain + タブ区切り)', () => {
+  const T = 'Cheolsu ate rice.';
+  const translations = new Map([[LINE, T]]);
+  const cells = ['Cheolsu-NOM', 'rice-ACC', 'eat-PST'];
+
+  test('복사 버튼 — 글로스와 번역, 번역만', () => {
+    assert.equal(
+      mainCopy(LINE, new Map([[LINE, cells]]), { translations, numbered: true }),
+      '(1)\t철수가\t밥을\t먹었다\n\tchelswuka\tpapul\tmekessta\n\tCheolsu-NOM\trice-ACC\teat-PST\n\t‘Cheolsu ate rice.’',
+    );
+    assert.equal(
+      mainCopy(`${LINE}\n영희가 왔다`, new Map(), { translations }),
+      '철수가\t밥을\t먹었다\nchelswuka\tpapul\tmekessta\n‘Cheolsu ate rice.’\n\n영희가\t왔다\nyenghuyka\twassta',
+    );
+  });
+
+  test('예문 행 복사 — 번역만 있어도 번호는 첫 행', () => {
+    assert.equal(
+      rowCopy(undefined, { numbered: true, translation: T }),
+      '(3)\t철수가\t밥을\t먹었다\n\tchelswuka\tpapul\tmekessta\n\t‘Cheolsu ate rice.’',
+    );
+  });
+
+  test('편집을 끄거나 번역이 공백뿐이면 예전과 같다', () => {
+    const plain = mainCopy(LINE, new Map(), { numbered: true });
+    assert.equal(mainCopy(LINE, new Map(), { numbered: true, translations, enabled: false }), plain);
+    assert.equal(mainCopy(LINE, new Map(), { numbered: true, translations: new Map([[LINE, '  ']]) }), plain);
+    assert.equal(rowCopy(undefined, { numbered: true, translation: ' ' }), rowCopy(undefined, { numbered: true }));
+  });
+
+  test('일부만 골랐을 때 — 번역 줄의 공백은 그대로, 줄의 가운데부터 골라도', () => {
+    const gloss = { enabled: true, map: new Map([[LINE, cells]]), translations };
+    const output = buildFormattedOutput(`영희가 왔다\n${LINE}`, OPTS, 'plain', false, 'h2y', NO_OVERRIDES, gloss);
+    const rows = new Set([quoteTranslation(T)]);
+    const pick = (from, to) => {
+      const start = output.indexOf(from);
+      return tabbedSelection(output, start, output.indexOf(to, start) + to.length, rows);
+    };
+    assert.equal(pick('밥을', 'rice.’'), '밥을\t먹었다\nchelswuka\tpapul\tmekessta\nCheolsu-NOM\trice-ACC\teat-PST\n‘Cheolsu ate rice.’');
+    assert.equal(pick('ate rice', 'rice'), 'ate rice');
+    assert.equal(pick('eat-PST', 'Cheolsu ate'), 'eat-PST\n‘Cheolsu ate');
+    assert.equal(pick('왔다', 'chelswuka papul'), '왔다\nyenghuyka\twassta\n\n철수가\t밥을\t먹었다\nchelswuka\tpapul');
+    assert.equal(tabbedSelection(output, 0, output.length, new Set()), legacy(output));
   });
 });
 

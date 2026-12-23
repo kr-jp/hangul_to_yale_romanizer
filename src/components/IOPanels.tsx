@@ -7,7 +7,7 @@ import { Button } from './ui/button';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { useI18n } from '@/hooks/useI18n';
-import { copyText, toClipboardText } from '@/lib/clipboard';
+import { copyText, tabbedSelection, toClipboardText } from '@/lib/clipboard';
 import { cn } from '@/lib/utils';
 import type { Direction, OutputFormat } from '@/lib/types';
 
@@ -36,8 +36,9 @@ interface IOPanelsProps {
   onRetryData(): void;
   format: OutputFormat;
   tabCopy: boolean; // タブ区切り — 출력 선택 자동복사의 탭 치환 여부
-  // 글로스 3행 블록의 표(TSV) — 출력 전체를 골랐을 때 공백 치환 대신 쓴다 (복사 버튼과 같은 결과)
-  glossTable?(): string | null;
+  // 글로스·번역 블록의 표(TSV) — 출력 전체를 골랐을 때 공백 치환 대신 쓴다 (복사 버튼과 같은 결과)
+  glossTable(): string | null;
+  translationRows(): ReadonlySet<string>; // 출력에서 번역인 줄 — 일부만 골랐을 때 탭으로 나누지 않는다
   onCopied?(): void; // 자동복사 시 호출 (히스토리 확정용)
   inputAction?: ReactNode; // 입력 라벨 줄 오른쪽 끝의 도움말 버튼 (y2h의 입력 규칙)
 }
@@ -59,6 +60,7 @@ export default function IOPanels({
   format,
   tabCopy,
   glossTable,
+  translationRows,
   onCopied,
   inputAction,
 }: IOPanelsProps) {
@@ -123,7 +125,7 @@ export default function IOPanels({
   }
 
   // 출력 textarea 전용 — Plain + タブ区切り ON일 때만 칸을 탭으로 (lib/clipboard toClipboardText).
-  // 전체를 골랐으면 복사 버튼과 같게 글로스 3행 블록은 표로 만든다. 일부만 골랐으면 구조를 알 수 없어 공백 치환
+  // 전체를 골랐으면 복사 버튼과 같게 글로스·번역 블록은 표로 만든다. 일부만 골랐으면 구조를 알 수 없어 공백 치환 (번역 줄은 빼고)
   // (변환 중이면 보이는 것은 직전 결과라 지금 입력으로 만든 표와 다를 수 있어 공백 치환)
   function autoCopySelected(el: HTMLTextAreaElement) {
     window.clearTimeout(autoCopyTimer.current);
@@ -132,7 +134,9 @@ export default function IOPanels({
       const e = el.selectionEnd;
       const sel = e > s ? el.value.slice(s, e) : '';
       if (!sel) return;
-      const text = toClipboardText(sel, format, tabCopy, sel === el.value && !pending ? glossTable : undefined);
+      const table =
+        sel === el.value && !pending ? glossTable : () => tabbedSelection(el.value, s, e, translationRows());
+      const text = toClipboardText(sel, format, tabCopy, table);
       onCopied?.();
       void copyText(text).then((ok) => toast(t(ok ? 'copied' : 'copyFailed'), { duration: 2000 }));
     }, 10);

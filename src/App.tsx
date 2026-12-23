@@ -18,8 +18,15 @@ import { useAutosave } from './hooks/useAutosave';
 import { useFrequencyData } from './hooks/useFrequencyData';
 import { useConvertedOutput } from './hooks/useConvertedOutput';
 import { appReducer, initAppState, toDraft, toShareState, type OptionPatch } from './lib/app-state';
-import { buildGlossTable, collectShareGlosses, getOpts, splitLines } from './lib/convert-pipeline';
+import {
+  buildGlossTable,
+  collectShareGlosses,
+  collectShareTranslations,
+  getOpts,
+  splitLines,
+} from './lib/convert-pipeline';
 import { findLabels } from './lib/example-labels';
+import { quoteTranslation } from './lib/gloss-format';
 import {
   KEYS,
   readUserDictRaw,
@@ -145,17 +152,21 @@ export default function App() {
       numbered: state.numbered,
       direction: state.direction,
       overrides: state.wordOverrides,
-      // 글로스 — enabled가 출력 게이트. 꺼져 있거나 글로스가 비면 2행 출력과 바이트까지 같다
+      // 글로스·번역 — enabled가 출력 게이트. 꺼져 있거나 둘 다 비면 2행 출력과 바이트까지 같다
       glossEnabled: state.glossEnabled,
       glosses: state.glosses,
+      translations: state.translations,
     },
     ready,
   );
   const pending = computing || (freq.status === 'loading' && state.input.trim() !== '');
 
   // 인터리니어는 지연 렌더 — 입력이 많아도 행 재렌더가 타이핑을 막지 않는다 (React가 중단·재개).
-  // 입력을 고치면 글로스도 새 줄로 옮겨져 함께 바뀌므로 같이 미룬다. 글로스만 고쳤으면 그 칸에 바로 보여야 하므로 미루지 않는다
-  const annotated = useMemo(() => ({ lines, glosses: state.glosses }), [lines, state.glosses]);
+  // 입력을 고치면 글로스·번역도 새 줄로 옮겨져 함께 바뀌므로 같이 미룬다. 글로스나 번역만 고쳤으면 그 칸에 바로 보여야 하므로 미루지 않는다
+  const annotated = useMemo(
+    () => ({ lines, glosses: state.glosses, translations: state.translations }),
+    [lines, state.glosses, state.translations],
+  );
   const deferred = useDeferredValue(annotated);
   const shown = deferred.lines === lines ? annotated : deferred;
 
@@ -165,7 +176,7 @@ export default function App() {
     const draft = toDraft(state);
     if (writeDraftRaw(draft)) {
       warnedUnsaved.current = false;
-    } else if (draft.state.g && !warnedUnsaved.current) {
+    } else if ((draft.state.g || draft.state.t) && !warnedUnsaved.current) {
       warnedUnsaved.current = true;
       toast(t('glossSaveFailed'), { duration: 8000 });
     }
@@ -180,12 +191,20 @@ export default function App() {
         opts: { sep: opts.sep, labial: opts.labial },
         direction: state.direction,
         glosses: collectShareGlosses(lines, state.glosses),
+        translations: collectShareTranslations(lines, state.translations),
       },
       historySession.current,
       commit,
     );
   };
-  const cancelRecord = useAutosave(recordInput, [state.input, opts.sep, opts.labial, state.direction, state.glosses]);
+  const cancelRecord = useAutosave(recordInput, [
+    state.input,
+    opts.sep,
+    opts.labial,
+    state.direction,
+    state.glosses,
+    state.translations,
+  ]);
 
   // 결과를 사용한 시점(복사·다운로드·공유·방향 전환·복원)에 지금 입력을 확정 기록하고 세션을 끊는다.
   // 이후의 편집은 새 항목이 되어, 사용한 버전이 히스토리에 그대로 남는다
@@ -201,12 +220,18 @@ export default function App() {
     return pending;
   };
 
-  // 글로스 3행 블록의 표(TSV) — Plain + タブ区切り 복사에서 공백 치환 대신 쓴다 (복사 버튼·출력 전체 선택)
+  // 글로스·번역 블록의 표(TSV) — Plain + タブ区切り 복사에서 공백 치환 대신 쓴다 (복사 버튼·출력 전체 선택)
   const glossTable = () =>
     buildGlossTable(state.input, opts, state.numbered, state.direction, state.wordOverrides, {
       enabled: state.glossEnabled,
       map: state.glosses,
+      translations: state.translations,
     });
+  // 출력에서 번역인 줄 — 일부만 골라 복사할 때 단어마다 탭으로 나누지 않는다
+  const translationRows = () =>
+    new Set(
+      state.glossEnabled ? Object.values(collectShareTranslations(lines, state.translations)).map(quoteTranslation) : [],
+    );
 
   // 메인 복사 버튼: plain + タブ区切り ON일 때만 칸을 탭으로 (§4.2, lib/clipboard toClipboardText)
   const handleCopy = () => {
@@ -229,6 +254,7 @@ export default function App() {
     toShareState(state, {
       sep: opts.sep,
       glosses: collectShareGlosses(lines, state.glosses),
+      translations: collectShareTranslations(lines, state.translations),
       dict: usedDict(),
     });
 
@@ -264,6 +290,7 @@ export default function App() {
       output: output || '',
       wordOverrides: state.wordOverrides,
       glosses: collectShareGlosses(lines, state.glosses),
+      translations: collectShareTranslations(lines, state.translations),
       userDictionary: dictToJSON(usedDict()),
       shareUrl: buildShareUrl(captureShare()),
     });
@@ -279,7 +306,7 @@ export default function App() {
     );
   };
 
-  // 히스토리 복원: 기록된 방향·입력·구분자·양순음·글로스를 적용 (format 등 표시 설정은 불변)
+  // 히스토리 복원: 기록된 방향·입력·구분자·양순음·글로스·번역을 적용 (format 등 표시 설정은 불변)
   const handleRestore = (item: HistoryItem) => {
     commitHistory();
     dispatch({ type: 'RESTORE_HISTORY', item });
@@ -308,6 +335,10 @@ export default function App() {
   const onGlossChange = useCallback(
     (lineKey: string, tokenIndex: number, value: string) =>
       dispatch({ type: 'SET_GLOSS', lineKey, tokenIndex, value }),
+    [],
+  );
+  const onTranslationChange = useCallback(
+    (lineKey: string, value: string) => dispatch({ type: 'SET_TRANSLATION', lineKey, value }),
     [],
   );
   // ===== 사용자 사전 =====
@@ -414,6 +445,7 @@ export default function App() {
             format={state.format}
             tabCopy={state.tabCopy}
             glossTable={glossTable}
+            translationRows={translationRows}
             onCopied={commitHistory}
             inputAction={state.direction === 'y2h' ? <InputRulesPopover /> : null}
           />
@@ -439,9 +471,11 @@ export default function App() {
           wordOverrides={state.wordOverrides}
           glossEnabled={state.glossEnabled}
           glosses={shown.glosses}
+          translations={shown.translations}
           tabCopy={state.tabCopy}
           onCopied={onCardCopied}
           onGlossChange={onGlossChange}
+          onTranslationChange={onTranslationChange}
           onOptionChange={setOption}
           editor={state.direction === 'y2h' ? wordEditor : null}
         />

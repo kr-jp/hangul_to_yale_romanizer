@@ -39,6 +39,7 @@ export interface BackupArgs {
   output: string;
   wordOverrides: ReadonlyMap<string, string>;
   glosses: Record<string, string[]>; // 캡처 시점 필터 결과 (collectShareGlosses)
+  translations: Record<string, string>; // 위와 같다 (collectShareTranslations)
   // 입력 변환에 쓰인 사용자 사전 항목 (entriesUsedIn → dictToJSON)
   userDictionary: { segment: Record<string, string>; whole: Record<string, string> };
   shareUrl: string;
@@ -46,7 +47,7 @@ export interface BackupArgs {
 
 // 백업 JSON 객체 생성 — 키 순서는 §4.6 사양 그대로 (JSON.stringify가 삽입 순서를 보존)
 // Stage 5: glossEnabled/glosses는 additive — 기존 키 순서 불변, version 1 유지 (§2.5)
-// 2026-10: keepHyphens·userDictionary도 additive (options 끝, glosses 뒤에 추가)
+// 2026-10: keepHyphens·userDictionary도 additive (options 끝, glosses 뒤에 추가). 2026-12: translations도
 export function buildBackup(args: BackupArgs) {
   return {
     version: 1,
@@ -67,6 +68,7 @@ export function buildBackup(args: BackupArgs) {
     output: args.output,
     wordOverrides: Object.fromEntries(args.wordOverrides),
     glosses: args.glosses,
+    translations: args.translations,
     userDictionary: args.userDictionary,
     shareUrl: args.shareUrl,
   };

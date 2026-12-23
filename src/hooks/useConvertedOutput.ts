@@ -19,24 +19,26 @@ export interface OutputParams {
   overrides: ReadonlyMap<string, string>;
   glossEnabled: boolean;
   glosses: ReadonlyMap<string, string[]>;
+  translations: ReadonlyMap<string, string>;
 }
 
 function convertNow(r: OutputParams): string {
   return buildFormattedOutput(r.text, r.opts, r.format, r.numbered, r.direction, r.overrides, {
     enabled: r.glossEnabled,
     map: r.glosses,
+    translations: r.translations,
   });
 }
 
 // ready = 변환에 필요한 데이터가 있다 (useFrequencyData). 없는 동안은 계산하지 않고 빈 결과를 준다
 export function useConvertedOutput(p: OutputParams, ready: boolean): { output: string; pending: boolean } {
   const large = p.text.length > WORKER_THRESHOLD;
-  const { text, opts, format, numbered, direction, overrides, glossEnabled, glosses } = p;
+  const { text, opts, format, numbered, direction, overrides, glossEnabled, glosses, translations } = p;
 
   // 입력이 바뀔 때마다 새 객체 — 그 렌더에서 바로 '결과가 최신인가'를 판정하는 식별자로도 쓴다
   const request = useMemo<OutputParams>(
-    () => ({ text, opts, format, numbered, direction, overrides, glossEnabled, glosses }),
-    [text, opts, format, numbered, direction, overrides, glossEnabled, glosses],
+    () => ({ text, opts, format, numbered, direction, overrides, glossEnabled, glosses, translations }),
+    [text, opts, format, numbered, direction, overrides, glossEnabled, glosses, translations],
   );
   const syncOutput = useMemo(() => (large || !ready ? '' : convertNow(request)), [large, ready, request]);
 
@@ -84,7 +86,11 @@ export function useConvertedOutput(p: OutputParams, ready: boolean): { output: s
         numbered: request.numbered,
         direction: request.direction,
         overrides: [...request.overrides],
-        gloss: { enabled: request.glossEnabled, entries: [...request.glosses] },
+        gloss: {
+          enabled: request.glossEnabled,
+          entries: [...request.glosses],
+          translations: [...request.translations],
+        },
         freq: request.direction === 'y2h' && !freqSent.current ? frequencyTables() : null,
       };
       if (msg.freq) freqSent.current = true;

@@ -1,8 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  attachGlosses, exampleHasGloss, hasAnyGloss,
-  formatGlossedOutput, formatSingleGlossedExample,
+  attachGlosses, exampleHasGloss, hasAnnotations,
+  formatGlossedOutput, formatSingleGlossedExample, quoteTranslation,
 } from '../src/lib/gloss-format.js';
 import { formatOutput, formatSingleExample } from '../src/converter/format.js';
 
@@ -348,10 +348,10 @@ describe('attachGlosses', () => {
     assert.deepEqual(out[1].gloss, ['hello']);
   });
 
-  test('키 전부 미스매치면 어느 예문에도 무부착 → hasAnyGloss false', () => {
+  test('키 전부 미스매치면 어느 예문에도 무부착 → hasAnnotations false', () => {
     const map = new Map([['수정된 다른 줄', ['x']]]);
     const out = attachGlosses(examples, lines, map);
-    assert.equal(hasAnyGloss(out), false);
+    assert.equal(hasAnnotations(out), false);
   });
 
   test('lines가 examples보다 짧아도 (어절/줄 수 불일치) 초과분은 무부착', () => {
@@ -369,11 +369,16 @@ describe('attachGlosses', () => {
 
   test('빈 Map이면 전부 무부착', () => {
     const out = attachGlosses(examples, lines, new Map());
-    assert.equal(hasAnyGloss(out), false);
+    assert.equal(hasAnnotations(out), false);
+  });
+
+  test('번역도 줄 텍스트로 부착 — 글로스가 없는 줄에도', () => {
+    const out = attachGlosses(examples, lines, new Map(), new Map([['안녕하세요', 'Hello.'], ['다른 줄', 'x']]));
+    assert.deepEqual(out, [examples[0], { ...examples[1], translation: 'Hello.' }]);
   });
 });
 
-describe('exampleHasGloss / hasAnyGloss', () => {
+describe('exampleHasGloss / hasAnnotations', () => {
   test('gloss 미부착 → false', () => {
     assert.equal(exampleHasGloss({ tokens: ['a'], romas: ['a'] }), false);
   });
@@ -386,10 +391,12 @@ describe('exampleHasGloss / hasAnyGloss', () => {
     assert.equal(exampleHasGloss({ tokens: ['a', 'b'], romas: ['a', 'b'], gloss: ['', 'NOM'] }), true);
   });
 
-  test('hasAnyGloss: 빈 배열 → false, 혼재 → true', () => {
-    assert.equal(hasAnyGloss([]), false);
-    assert.equal(hasAnyGloss(mixed), true);
-    assert.equal(hasAnyGloss(multi), false);
+  test('hasAnnotations: 빈 배열 → false, 혼재 → true, 번역만 있어도 true (공백뿐이면 없는 것)', () => {
+    assert.equal(hasAnnotations([]), false);
+    assert.equal(hasAnnotations(mixed), true);
+    assert.equal(hasAnnotations(multi), false);
+    assert.equal(hasAnnotations([{ ...multi[1], translation: 'Hello.' }]), true);
+    assert.equal(hasAnnotations([{ ...multi[1], translation: '  ' }]), false);
   });
 });
 
@@ -444,5 +451,130 @@ describe('formatSingleGlossedExample — 글로스 존재 시', () => {
       formatSingleGlossedExample(tokens, romas, gloss, 'markdown'),
       '| 한국어 |\n|---|\n| hankwuke |\n| Korean |'
     );
+  });
+});
+
+// ===== 번역 행 =====
+// 첫 예문은 글로스와 번역, 둘째는 번역만, 셋째는 둘 다 없음
+const translated = [
+  { tokens: ['저-는', '학생-입니다.'], romas: ['ce-nun', 'haksayng-ipnita.'], gloss: ['私-は', '学生-COP.DECL.POL'], translation: '私は学生です' },
+  { tokens: ['영희가', '왔다'], romas: ['yenghuyka', 'wassta'], translation: ' 100% “sure” #1 & more ' },
+  { tokens: ['나'], romas: ['na'] },
+];
+
+describe('번역 행 — 형식마다 맨 아래에 ‘ ’로', () => {
+  test('Plain', () => {
+    assert.equal(
+      formatGlossedOutput(translated, 'plain', { numbered: true }),
+      '(1) 저-는 학생-입니다.\nce-nun haksayng-ipnita.\n私-は 学生-COP.DECL.POL\n‘私は学生です’\n\n' +
+        '(2) 영희가 왔다\nyenghuyka wassta\n‘100% “sure” #1 & more’\n\n' +
+        '(3) 나\nna',
+    );
+  });
+
+  test('TSV — 번역은 단어마다 나누지 않고 첫 칸(번호가 있으면 그다음 칸)에', () => {
+    assert.equal(
+      formatGlossedOutput(translated, 'gloss'),
+      '저-는\t학생-입니다.\nce-nun\thaksayng-ipnita.\n私-は\t学生-COP.DECL.POL\n‘私は学生です’\n\n' +
+        '영희가\t왔다\nyenghuyka\twassta\n‘100% “sure” #1 & more’\n\n' +
+        '나\nna',
+    );
+    assert.match(formatGlossedOutput(translated, 'gloss', { numbered: true }), /\n\t‘私は学生です’\n/);
+  });
+
+  test("LaTeX — \\trans에 `…', 특수 문자 이스케이프, 없으면 채워 넣을 자리", () => {
+    assert.equal(
+      formatGlossedOutput(translated, 'latex'),
+      [
+        '\\begin{exe}',
+        '\\ex',
+        '\\glll 저-는 학생-입니다. \\\\',
+        '      ce-nun haksayng-ipnita. \\\\',
+        '      私-は 学生-COP.DECL.POL \\\\',
+        "\\trans `私は学生です'",
+        '\\ex',
+        '\\gll 영희가 왔다 \\\\',
+        '     yenghuyka wassta \\\\',
+        "\\trans `100\\% ``sure'' \\#1 \\& more'",
+        '\\ex',
+        '\\gll 나 \\\\',
+        '     na \\\\',
+        "\\trans `'",
+        '\\end{exe}',
+      ].join('\n'),
+    );
+  });
+
+  test('LaTeX — 겹치는 따옴표는 {}로 떼어 순서를 지킨다', () => {
+    const latex = (translation) => formatGlossedOutput([{ tokens: ['가'], romas: ['ka'], translation }], 'latex');
+    assert.ok(latex('“Go,” he said').includes("\\trans `{}``Go,'' he said'\n"));
+    assert.ok(latex('He said “go”').includes("\\trans `He said ``go'''\n"));
+  });
+
+  test('Markdown — 표의 행이 되지 않게 빈 줄로 떼어 표 아래에', () => {
+    assert.equal(
+      formatGlossedOutput(translated, 'markdown'),
+      '| 저-는 | 학생-입니다. |\n|---|---|\n| ce-nun | haksayng-ipnita. |\n| 私-は | 学生-COP.DECL.POL |\n\n‘私は学生です’\n\n' +
+        '| 영희가 | 왔다 |\n|---|---|\n| yenghuyka | wassta |\n\n‘100% “sure” #1 & more’\n\n' +
+        '| 나 |\n|---|\n| na |',
+    );
+  });
+
+  test('예문 하나 — 전체 출력의 그 예문과 같다', () => {
+    const [ex] = translated;
+    for (const format of FORMATS) {
+      assert.equal(
+        formatSingleGlossedExample(ex.tokens, ex.romas, ex.gloss, format, { translation: ex.translation }),
+        formatGlossedOutput([ex], format),
+      );
+    }
+  });
+
+  test('번역이 공백뿐이면 없는 것과 같다', () => {
+    const blank = multi.map((ex) => ({ ...ex, translation: '  ' }));
+    for (const format of FORMATS) assert.equal(formatGlossedOutput(blank, format), formatOutput(multi, format));
+  });
+});
+
+describe('quoteTranslation — 따옴표 없이 적으면 감싸고, 직접 달았으면 그대로', () => {
+  const quotes = {
+    감싼다: {
+      'I am a student.': '‘I am a student.’',
+      '  私は学生です  ': '‘私は学生です’',
+      "John didn't go": "‘John didn't go’",
+      "In the '90s, he left": "‘In the '90s, he left’",
+      '*He went': '‘*He went’',
+    },
+    '곧은 따옴표로 달았으면 둥글게': {
+      "'I am a student.'": '‘I am a student.’',
+      "Intended: 'Who left?'": 'Intended: ‘Who left?’',
+      "'John didn't go'": "‘John didn't go’",
+    },
+    '문장 안의 따옴표는 번역을 감싼 것이 아니다': {
+      'John’s ‘friend’ came': '‘John’s ‘friend’ came’',
+      'He said “go”': '‘He said “go”’',
+      '“Go,” he said.': '‘“Go,” he said.’',
+      '「行く」と言った': '‘「行く」と言った’',
+      '『雪国』を読んだ': '‘『雪国』を読んだ’',
+    },
+  };
+  for (const [name, cases] of Object.entries(quotes)) {
+    test(name, () => {
+      for (const [input, expected] of Object.entries(cases)) assert.equal(quoteTranslation(input), expected);
+    });
+  }
+
+  test('그대로 — 머리말이나 덧붙인 말은 따옴표 밖에 쓴다', () => {
+    for (const text of [
+      '‘I am a student.’',
+      'Intended: ‘Who left?’',
+      '(lit.) ‘ate the cigarette’',
+      '‘A child and a teacher came.’ (modified from Choi 2010: (8))',
+      '‘A’ / ‘B’',
+      '“I am a student.”',
+      '「私は学生です」（作例）',
+    ]) {
+      assert.equal(quoteTranslation(text), text);
+    }
   });
 });

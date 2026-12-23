@@ -1,6 +1,6 @@
 // localStorage 영속화 + 히스토리 CRUD — src/ui/state.js의 완전 이식 (설계 문서 §2.2)
 // 키·검증·직렬화 형식을 바이트 단위로 동일하게 유지한다 (기존 사용자 데이터 보호)
-import { parseGlosses } from './glosses.ts';
+import { parseGlosses, parseTranslations } from './glosses.ts';
 import { splitLines } from './input-text.ts';
 import type { Direction, HistoryItem, HistoryOpts, Lang, OutputFormat, Theme } from './types';
 
@@ -191,6 +191,7 @@ function normalizeHistoryItem(raw: unknown): HistoryItem | null {
   if (typeof h.id !== 'number' || !Number.isFinite(h.id) || typeof h.text !== 'string') return null;
   const opts = (h.opts && typeof h.opts === 'object' ? h.opts : {}) as Record<string, unknown>;
   const glosses = parseGlosses(h.glosses);
+  const translations = parseTranslations(h.translations);
   return {
     id: h.id,
     text: h.text,
@@ -200,6 +201,7 @@ function normalizeHistoryItem(raw: unknown): HistoryItem | null {
     pinned: h.pinned === true,
     tags: Array.isArray(h.tags) ? h.tags.filter((t): t is string => typeof t === 'string') : [],
     ...(Object.keys(glosses).length > 0 ? { glosses } : {}),
+    ...(Object.keys(translations).length > 0 ? { translations } : {}),
   };
 }
 
@@ -229,34 +231,43 @@ export interface HistoryDraft {
   text: string;
   opts: HistoryOpts;
   direction: Direction;
-  glosses?: Record<string, string[]>; // 이 텍스트의 줄에 붙은 글로스 (convert-pipeline collectShareGlosses)
+  // 이 텍스트의 줄에 붙은 글로스와 번역 (convert-pipeline collectShareGlosses·collectShareTranslations)
+  glosses?: Record<string, string[]>;
+  translations?: Record<string, string>;
 }
+
+type Annotations = Pick<HistoryItem, 'glosses' | 'translations'>;
+const annotationKey = (h: Annotations | undefined) => JSON.stringify([h?.glosses, h?.translations]);
 
 // 입력 기록 — 같은 편집 세션의 기록은 새 항목을 만들지 않고 그 항목을 갱신한다
 // ('철수가', '철수가 학교에'처럼 타이핑 도중의 상태가 따로따로 쌓이던 문제 수정).
 // sessionId = 이 세션에서 마지막으로 기록한 항목 id(없으면 null). 반환값을 다음 호출에 넘긴다.
 // 세션은 결과를 사용한 시점(복사·다운로드·공유·방향 전환 등)에 호출 측이 null로 끊는다.
-// commit = 결과를 사용한 시점의 기록 — 그때의 텍스트·옵션·글로스가 그대로 남아야 한다
+// commit = 결과를 사용한 시점의 기록 — 그때의 텍스트·옵션·글로스·번역이 그대로 남아야 한다
 export function recordHistory(draft: HistoryDraft, sessionId: number | null, commit = false): number | null {
   const text = (draft.text || '').trim();
   if (!text) return null; // 입력을 비우면 세션 종료
   if (text.length > HIST_TEXT_MAX) return sessionId;
   const opts: HistoryOpts = { sep: draft.opts.sep, labial: draft.opts.labial };
   const optsKey = JSON.stringify(opts);
-  const glosses = draft.glosses && Object.keys(draft.glosses).length > 0 ? draft.glosses : undefined;
-  const glossKey = JSON.stringify(glosses);
+  const { glosses, translations } = draft;
+  const annotations: Annotations = {
+    ...(glosses && Object.keys(glosses).length > 0 ? { glosses } : {}),
+    ...(translations && Object.keys(translations).length > 0 ? { translations } : {}),
+  };
+  const notes = annotationKey(annotations);
   const now = Date.now();
   let hist = loadHistory();
   // id는 생성 시각이자 식별자 — 같은 밀리초에 두 항목이 생겨도 겹치지 않게
   let id = Math.max(now, hist.reduce((m, h) => Math.max(m, h.id), 0) + 1);
   const session = sessionId === null ? undefined : hist.find((h) => h.id === sessionId);
   const sameInput = !!session && session.text === text && JSON.stringify(session.opts) === optsKey;
-  const sameGlosses = JSON.stringify(session?.glosses) === glossKey;
-  // 같은 텍스트에 글로스를 계속 붙이는 중이면 오래 쉬었다 이어도 같은 세션이다
-  const continued = !!session && continuesSession(session, text, draft.direction, now, sameInput && !sameGlosses);
+  const sameNotes = annotationKey(session) === notes;
+  // 같은 텍스트에 글로스나 번역을 계속 붙이는 중이면 오래 쉬었다 이어도 같은 세션이다
+  const continued = !!session && continuesSession(session, text, draft.direction, now, sameInput && !sameNotes);
   if (session && continued) {
-    if (sameInput && sameGlosses) return session.id;
-    if (JSON.stringify(session.opts) === optsKey && isCutFrom(session, text, glosses)) {
+    if (sameInput && sameNotes) return session.id;
+    if (JSON.stringify(session.opts) === optsKey && isCutFrom(session, text, annotations)) {
       // 뒤에서부터 지우는 중이면 긴 쪽(직전 기록)을 남긴다. 그 상태로 결과를 사용했으면(복사 등) 사용한 짧은 쪽도
       // 새 항목으로 남긴다 — 예전에는 긴 쪽만 남아 실제로 복사한 텍스트가 기록에 없었다
       if (!commit) return session.id;
@@ -266,13 +277,13 @@ export function recordHistory(draft: HistoryDraft, sessionId: number | null, com
       id = session.id;
     }
   }
-  // 같은 텍스트·옵션·방향·글로스의 기존 항목은 하나로 합치되 핀·태그는 이어받는다.
-  // 글로스가 다르면 합치지 않는다 — 같은 문장을 글로스 없이 다시 입력해도 글로스를 붙여 둔 기록이 남는다
+  // 같은 텍스트·옵션·방향·글로스·번역의 기존 항목은 하나로 합치되 핀·태그는 이어받는다.
+  // 글로스나 번역이 다르면 합치지 않는다 — 같은 문장을 글로스 없이 다시 입력해도 글로스를 붙여 둔 기록이 남는다
   const same = (h: HistoryItem) =>
     h.text === text &&
     historyDirection(h) === draft.direction &&
     JSON.stringify(h.opts) === optsKey &&
-    JSON.stringify(h.glosses) === glossKey;
+    annotationKey(h) === notes;
   const existing = hist.find(same);
   hist = hist.filter((h) => !same(h));
   const item: HistoryItem = {
@@ -283,7 +294,7 @@ export function recordHistory(draft: HistoryDraft, sessionId: number | null, com
     ts: new Date(now).toISOString(),
     pinned: existing?.pinned ?? false,
     tags: existing?.tags || [],
-    ...(glosses ? { glosses } : {}),
+    ...annotations,
   };
   const pinned = hist.filter((h) => h.pinned);
   const others = hist.filter((h) => !h.pinned);
@@ -303,26 +314,28 @@ function continuesSession(
   text: string,
   direction: Direction,
   now: number,
-  glossOnly: boolean, // 글로스만 달라졌다
+  notesOnly: boolean, // 글로스나 번역만 달라졌다
 ): boolean {
   if (h.pinned || (h.tags || []).length > 0) return false;
   if (historyDirection(h) !== direction) return false;
   const last = Date.parse(h.ts);
-  if (!Number.isFinite(last) || (now - last > SESSION_GAP_MS && !glossOnly)) return false;
+  if (!Number.isFinite(last) || (now - last > SESSION_GAP_MS && !notesOnly)) return false;
   return sharedEdgeLength(h.text, text) * 2 >= Math.min(h.text.length, text.length);
 }
 
-// text가 h의 뒤를 지우기만 한 것인가 — 지운 뒤에 글로스를 고쳤으면 아니다 (그 글로스를 기록해야 한다)
-function isCutFrom(h: HistoryItem, text: string, glosses: Record<string, string[]> | undefined): boolean {
+// text가 h의 뒤를 지우기만 한 것인가 — 지운 뒤에 글로스나 번역을 고쳤으면 아니다 (고친 것을 기록해야 한다)
+function isCutFrom(h: HistoryItem, text: string, now: Annotations): boolean {
   if (h.text === text || !h.text.startsWith(text)) return false;
-  if (!glosses) return true;
   const direction = historyDirection(h);
-  const kept = new Map(Object.entries(h.glosses ?? {}));
-  const now = new Map(Object.entries(glosses));
   const original = splitLines(h.text, direction);
-  return splitLines(text, direction).every((line, i) =>
-    (now.get(line) ?? []).every((gloss, j) => !gloss || gloss === kept.get(original[i])?.[j]),
-  );
+  // 줄마다 한 칸씩의 글로스와 번역 — 줄 텍스트가 객체의 속성 이름(constructor 등)과 같아도 되도록 제 속성만 읽는다
+  const own = <T>(rows: Record<string, T> | undefined, line: string) =>
+    rows && Object.hasOwn(rows, line) ? rows[line] : undefined;
+  const cells = (a: Annotations, line: string) => [own(a.translations, line), ...(own(a.glosses, line) ?? [])];
+  return splitLines(text, direction).every((line, i) => {
+    const kept = cells(h, original[i]);
+    return cells(now, line).every((cell, j) => !cell || cell === kept[j]);
+  });
 }
 
 // 두 문자열의 공통 접두사 + 공통 접미사 길이 (겹치지 않게)
