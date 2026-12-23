@@ -9,6 +9,7 @@ export const KEYS = {
   theme: 'yaleThemeV1',
   lang: 'yaleLangV1',
   format: 'yaleFormatV1',
+  labial: 'yaleLabialV1',
   tabCopy: 'yaleTabCopyV1',
   keepHyphens: 'yaleKeepHyphenV1',
   userDict: 'yaleUserDictV1',
@@ -93,6 +94,15 @@ export function readFormat(): OutputFormat {
 export function writeFormat(fmt: OutputFormat): void {
   if (!VALID_FORMATS.has(fmt)) return;
   setItem(KEYS.format, fmt);
+}
+
+// h2y 양순음 뒤의 ㅜ를 u로 적기 — 기본 ON (Martin의 규칙), OFF면 wu. 논문의 표기를 정하는 설정이라 영속화 (2026-12-23)
+export function readLabial(): boolean {
+  return getItem(KEYS.labial) !== 'off';
+}
+
+export function writeLabial(on: boolean): void {
+  setItem(KEYS.labial, on ? 'on' : 'off');
 }
 
 // タブ区切り(복사 시 공백→탭 치환) 설정 — 기본 ON. 취향 설정이라 영속화 (2026-06-12)

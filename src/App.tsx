@@ -36,6 +36,7 @@ import {
   writeDraftRaw,
   writeFormat,
   writeKeepHyphens,
+  writeLabial,
   writeTabCopy,
   writeUserDictRaw,
 } from './lib/storage';
@@ -130,18 +131,19 @@ export default function App() {
   const labels = useMemo(() => (state.direction === 'y2h' ? findLabels(lines).join(' ') : ''), [lines, state.direction]);
 
   const dict = useMemo(() => mergeDicts(userDict, state.sessionDict), [userDict, state.sessionDict]);
+  const labial = state.labial[state.direction];
   const opts = useMemo(
     () => ({
       ...getOpts({
         sepEnabled: state.sepEnabled,
         sepChar: state.sepChar,
-        labial: state.labial,
+        labial,
         keepHyphens: state.keepHyphens,
       }),
       dict: dictSize(dict) ? dict : null,
       labels: labels ? new Set(labels.split(' ')) : null,
     }),
-    [state.sepEnabled, state.sepChar, state.labial, state.keepHyphens, dict, labels],
+    [state.sepEnabled, state.sepChar, labial, state.keepHyphens, dict, labels],
   );
 
   const numbered = state.numbered ? state.numberStart : 0; // 첫 예문의 번호, 0이면 번호 없음
@@ -414,6 +416,13 @@ export default function App() {
     [],
   );
 
+  // 양순음 뒤의 ㅜ를 u로 적을지 wu로 적을지는 직접 고른 것만 기억한다 —
+  // 남의 공유 링크나 예전 기록을 열었다고 다음 탭의 표기가 바뀌지 않게
+  const handleConvertOption = (patch: OptionPatch) => {
+    setOption(patch);
+    if (state.direction === 'h2y' && patch.labial !== undefined) writeLabial(patch.labial);
+  };
+
   return (
     <div className="flex min-h-screen flex-col">
       <Header
@@ -431,11 +440,11 @@ export default function App() {
             <div aria-hidden className="hidden h-5 w-px bg-border md:block" />
             <ConvertOptions
               direction={state.direction}
-              labial={state.labial}
+              labial={labial}
               sepEnabled={state.sepEnabled}
               sepChar={state.sepChar}
               keepHyphens={state.keepHyphens}
-              onChange={setOption}
+              onChange={handleConvertOption}
             />
           </div>
           <IOPanels

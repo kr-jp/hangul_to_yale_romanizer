@@ -21,7 +21,7 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: l
 Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: session });
 
 const { appReducer, initAppState, toDraft, toShareState } = await import('../src/lib/app-state.ts');
-const { readDraftRaw, writeDraftRaw, clearDraft } = await import('../src/lib/storage.ts');
+const { readDraftRaw, writeDraftRaw, clearDraft, writeLabial } = await import('../src/lib/storage.ts');
 const { encodeShareState, decodeShareState } = await import('../src/lib/url-codec.ts');
 const { splitLines } = await import('../src/lib/input-text.ts');
 const { EMPTY_DICT, dictFromJSON } = await import('../src/lib/user-dict.ts');
@@ -137,6 +137,52 @@ describe('공유 링크와 초안의 순서', () => {
   test('깨진 링크면 초안', () => {
     drafted();
     assert.equal(open('#s=%%%').input, '이 탭의 글');
+  });
+});
+
+describe('양순음 뒤의 u — 표기(h2y)는 고른 쪽을 기억하고 읽기(y2h)는 늘 ON에서 시작한다', () => {
+  const toggle = (labial) => ({ type: 'SET_OPTION', patch: { labial } });
+  const to = (value) => ({ type: 'SET_DIRECTION', value });
+
+  test('새 탭의 표기는 저장된 쪽. 읽기까지 끄면 u로 적은 글의 mul이 믈이 되므로 따라가지 않는다', () => {
+    assert.deepEqual(open().labial, { h2y: true, y2h: true });
+    writeLabial(false);
+    assert.deepEqual(open().labial, { h2y: false, y2h: true });
+    local.setItem('yaleDirectionV1', 'y2h');
+    assert.deepEqual(open().labial, { h2y: false, y2h: true });
+  });
+
+  test('스위치는 지금 방향의 것만 바꾸고, 다른 설정을 바꿔도 그대로다', () => {
+    const off = run(open(), toggle(false), { type: 'SET_OPTION', patch: { numbered: true } });
+    assert.deepEqual(off.labial, { h2y: false, y2h: true });
+    assert.deepEqual(run(off, to('y2h'), toggle(false), to('h2y'), toggle(true)).labial, { h2y: true, y2h: false });
+  });
+
+  test('공유 링크로 연 탭은 링크의 표기로. 새로고침해도 그대로이고 새 탭은 저장된 쪽', () => {
+    writeLabial(false);
+    const linked = open(link({ i: '문제', l: true }));
+    assert.deepEqual(linked.labial, { h2y: true, y2h: true });
+    assert.deepEqual(reload(linked).labial, linked.labial);
+    assert.deepEqual(reload(run(linked, to('y2h'))).labial, linked.labial);
+    session.data.clear(); // 새 탭
+    assert.deepEqual(open().labial, { h2y: false, y2h: true });
+    assert.deepEqual(open(link({ d: 'y2h', i: 'mwul', l: false })).labial, { h2y: false, y2h: false });
+  });
+
+  test('기록을 복원하면 그 기록의 방향만 기록한 때로', () => {
+    const item = (direction, labial) => ({ id: 1, text: '물', direction, opts: { sep: '', labial }, tags: [] });
+    const restore = (state, i) => appReducer(state, { type: 'RESTORE_HISTORY', item: i }).labial;
+    assert.deepEqual(restore(open(), item('h2y', false)), { h2y: false, y2h: true });
+    assert.deepEqual(restore(run(open(), toggle(false)), item('y2h', false)), { h2y: false, y2h: false });
+  });
+
+  test('두 방향이 값 하나를 같이 쓰던 때의 초안은 그 값을 두 방향에', () => {
+    const old = (l) => session.setItem('yaleDraftV1', JSON.stringify({ state: { d: 'h2y', i: '물', l }, other: 'mul' }));
+    old(false);
+    assert.deepEqual(open('', true).labial, { h2y: false, y2h: false });
+    writeLabial(false);
+    old(true);
+    assert.deepEqual(open('', true).labial, { h2y: true, y2h: true });
   });
 });
 

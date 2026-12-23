@@ -25,7 +25,7 @@ function app() {
     sessionId = recordHistory(
       {
         text: state.input,
-        opts: { sep: '', labial: state.labial },
+        opts: { sep: '', labial: state.labial[state.direction] },
         direction: state.direction,
         glosses: collectShareGlosses(lines, state.glosses),
         translations: collectShareTranslations(lines, state.translations),
