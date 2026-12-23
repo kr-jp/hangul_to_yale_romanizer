@@ -16,6 +16,7 @@ import {
   readDraftRaw,
   readFormat,
   readKeepHyphens,
+  readLabial,
   readTabCopy,
 } from './storage.ts';
 import { decodeShareState, sanitizeShareState } from './url-codec.ts';
@@ -27,7 +28,9 @@ export interface AppState {
   input: string; // 현재 방향의 입력
   // 방향별 입력 보관 — 방향을 바꿔도 입력이 사라지지 않고, 돌아오면 복원된다 (활성 방향 값은 input이 원본)
   drafts: Record<Direction, string>;
-  labial: boolean;
+  // 양순음 뒤의 u — 방향마다 따로. h2y는 ㅜ를 u로 적을지(OFF면 wu)이고 새 탭은 마지막에 고른 쪽으로 연다.
+  // y2h는 u를 ㅜ로도 읽을지이고 늘 ON에서 시작한다 (OFF로 u로 적은 글을 읽으면 mul이 '믈'이 된다)
+  labial: Record<Direction, boolean>;
   sepEnabled: boolean;
   sepChar: string; // raw 문자열 — 사용 시 .slice(0,1)
   interlinear: boolean;
@@ -54,7 +57,6 @@ const NOTHING_DETACHED = { detachedGlosses: [], detachedTranslations: [] };
 export type OptionPatch = Partial<
   Pick<
     AppState,
-    | 'labial'
     | 'interlinear'
     | 'numbered'
     | 'numberStart'
@@ -64,7 +66,7 @@ export type OptionPatch = Partial<
     | 'tabCopy'
     | 'keepHyphens'
   >
->;
+> & { labial?: boolean }; // 지금 방향의 것
 
 export type AppAction =
   // caret = 고친 직후의 커서 위치. 없으면 입력 전체가 다른 내용으로 바뀐 것(파일)으로 보고 글로스를 이어받지 않는다
@@ -129,7 +131,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         direction,
         drafts,
         input: item.text,
-        labial: !!item.opts.labial,
+        labial: { ...state.labial, [direction]: !!item.opts.labial },
         sepChar: sep,
         // 구분자를 쓴 기록이면 켜서 같은 결과를 재현 (빈 구분자는 켜짐·꺼짐 어느 쪽이든 결과가 같다)
         sepEnabled: sep ? true : state.sepEnabled,
@@ -139,8 +141,10 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         ...NOTHING_DETACHED,
       };
     }
-    case 'SET_OPTION':
-      return { ...state, ...action.patch };
+    case 'SET_OPTION': {
+      const { labial = state.labial[state.direction], ...patch } = action.patch;
+      return { ...state, ...patch, labial: { ...state.labial, [state.direction]: labial } };
+    }
     case 'SET_FORMAT':
       if (action.value === state.format) return state;
       return { ...state, format: action.value };
@@ -186,7 +190,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         direction,
         input: s.i || '',
         drafts: { h2y: '', y2h: '' },
-        labial: !!s.l,
+        labial: { ...state.labial, [direction]: !!s.l },
         sepChar: s.s || '',
         sepEnabled: !!s.se,
         interlinear: !!s.il,
@@ -214,7 +218,7 @@ export function toShareState(
   const share: ShareState = {
     d: state.direction,
     i: state.input || '',
-    l: state.labial,
+    l: state.labial[state.direction],
     s: part.sep,
     se: state.sepEnabled,
     il: state.interlinear,
@@ -237,10 +241,11 @@ export function toShareState(
 }
 
 // ===== 초안 — 탭에 저장해 두는 작업 상태 (storage.ts readDraftRaw·writeDraftRaw) =====
-// 공유 링크와 같은 형식에, 링크에는 없는 다른 방향의 입력을 더한다
+// 공유 링크와 같은 형식에, 링크에는 없는 다른 방향의 입력과 양순음 설정을 더한다
 export interface Draft {
   state: ShareState;
   other: string;
+  otherLabial: boolean;
 }
 
 const OTHER: Record<Direction, Direction> = { h2y: 'y2h', y2h: 'h2y' };
@@ -256,13 +261,21 @@ export function toDraft(state: AppState): Draft {
       dict: state.sessionDict,
     }),
     other: state.drafts[other],
+    otherLabial: state.labial[other],
   };
 }
 
 function parseDraft(raw: unknown): Draft | null {
   const r = raw as Partial<Draft> | null;
   const state = sanitizeShareState(r?.state);
-  return state && { state, other: typeof r?.other === 'string' ? r.other : '' };
+  return (
+    state && {
+      state,
+      other: typeof r?.other === 'string' ? r.other : '',
+      // 두 방향이 값 하나를 같이 쓰던 때의 초안에는 없다
+      otherLabial: typeof r?.otherLabial === 'boolean' ? r.otherLabial : state.l,
+    }
+  );
 }
 
 // 앱을 열 때의 상태. 처음 여는 공유 링크가 있으면 그 내용, 아니면 이 탭에서 하던 작업.
@@ -272,7 +285,7 @@ export function initAppState(link: { search: string; hash: string; linkApplied: 
     direction: readDirection(),
     input: '',
     drafts: { h2y: '', y2h: '' },
-    labial: true,
+    labial: { h2y: readLabial(), y2h: true },
     sepEnabled: false,
     sepChar: '',
     interlinear: true,
@@ -293,5 +306,10 @@ export function initAppState(link: { search: string; hash: string; linkApplied: 
   if (share) return appReducer(base, { type: 'APPLY_SHARE', share });
   if (!draft) return base;
   const restored = appReducer(base, { type: 'APPLY_SHARE', share: draft.state });
-  return { ...restored, drafts: { ...restored.drafts, [OTHER[restored.direction]]: draft.other } };
+  const other = OTHER[restored.direction];
+  return {
+    ...restored,
+    drafts: { ...restored.drafts, [other]: draft.other },
+    labial: { ...restored.labial, [other]: draft.otherLabial },
+  };
 }
