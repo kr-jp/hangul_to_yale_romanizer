@@ -11,7 +11,7 @@ import { Switch } from './ui/switch';
 import { useI18n } from '@/hooks/useI18n';
 import { pickPreferred } from '@/lib/convert-pipeline';
 import { convert } from '../converter/h2y.js';
-import { parseYaleWordCandidates } from '../converter/y2h.js';
+import { isUncertain, parseYaleWordCandidates } from '../converter/y2h.js';
 import type { ConvertOpts, Direction, OutputFormat, WordEditor, YaleCandidate } from '@/lib/types';
 
 export interface InterlinearPanelProps {
@@ -69,8 +69,10 @@ function InterlinearPanel({
         const tokens = line.split(/\s+/).filter(Boolean);
         let romas: string[];
         let candidatesByWord: YaleCandidate[][] | null = null;
+        let uncertain: boolean[] | null = null;
         if (direction === 'y2h') {
           candidatesByWord = tokens.map((tk) => parseYaleWordCandidates(tk, opts, 5));
+          uncertain = tokens.map((tk) => isUncertain(tk, opts));
           romas = candidatesByWord.map((cs, i) => pickPreferred(tokens[i], cs, wordOverrides));
         } else {
           romas = tokens.map((tk) => convert(tk, opts));
@@ -78,7 +80,7 @@ function InterlinearPanel({
         // 글로스 부착 + 토큰 수에 맞춰 채우거나 자름
         const raw = glosses.get(line) || [];
         const gloss = tokens.map((_, i) => raw[i] ?? '');
-        return { line, tokens, romas, candidatesByWord, gloss };
+        return { line, tokens, romas, candidatesByWord, uncertain, gloss };
       });
 
   return (
@@ -130,6 +132,7 @@ function InterlinearPanel({
               tokens={b.tokens}
               romas={b.romas}
               candidatesByWord={b.candidatesByWord}
+              uncertain={b.uncertain}
               wordOverrides={wordOverrides}
               format={format}
               numbered={numbered}

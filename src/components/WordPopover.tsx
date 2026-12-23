@@ -1,7 +1,7 @@
 // y2h 인터리니어 아랫줄의 어절 1개 — 클릭하면 후보 선택·직접 입력, 기억할 규칙의 미리보기와 범위 선택,
 // 사용자 사전 항목 삭제 (2026-10)
-// 표시: 모호어(후보 2개 이상)는 점선 밑줄, 사전 항목이 쓰인 어절·예전 공유 URL의 선택은 실선 밑줄,
-// 그 밖의 어절은 마우스를 올렸을 때만 밑줄. 클릭이 행 복사로 버블되지 않게 막는다 (§4.4)
+// 표시: 틀리기 쉬운 어절은 점선 밑줄, 사전 항목이 쓰인 어절·예전 공유 URL의 선택은 실선 밑줄,
+// 그 밖의 어절은 마우스를 올렸을 때만 밑줄 — 밑줄이 없어도 눌러서 고칠 수 있다. 클릭이 행 복사로 버블되지 않게 막는다 (§4.4)
 import { useId, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { ArrowRightIcon, CheckIcon, XIcon } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -20,16 +20,26 @@ interface WordPopoverProps {
   token: string; // 원문(Yale) 토큰
   roma: string; // 표시 중인 변환 결과
   candidates: YaleCandidate[];
+  uncertain: boolean; // 틀리기 쉬운 어절 (y2h.js isUncertain)
   selected: string | undefined; // 현재 선택값 — 예전 공유 URL의 선택(override) 우선, 아니면 best
   edited: boolean; // 예전 공유 URL의 선택이 적용됨
   editable: boolean; // 직접 입력 가능 (Yale run이 1개인 토큰)
   editor: WordEditor;
 }
 
-export default function WordPopover({ token, roma, candidates, selected, edited, editable, editor }: WordPopoverProps) {
+export default function WordPopover({
+  token,
+  roma,
+  candidates,
+  uncertain,
+  selected,
+  edited,
+  editable,
+  editor,
+}: WordPopoverProps) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const ambiguous = candidates.length > 1;
+  const hasChoices = candidates.length > 1;
   const fromDict = !!candidates[0]?.dict;
 
   return (
@@ -49,7 +59,7 @@ export default function WordPopover({ token, roma, candidates, selected, edited,
             // 확정(사전·수정)이면 실선 고정 — hover의 점선이 실선을 덮지 않게 hover 밑줄은 미확정 어절에만
             fromDict || edited
               ? 'font-medium underline decoration-primary decoration-solid'
-              : ambiguous
+              : uncertain
                 ? 'underline decoration-primary decoration-dotted'
                 : 'hover:underline hover:decoration-dotted',
           )}
@@ -75,7 +85,7 @@ export default function WordPopover({ token, roma, candidates, selected, edited,
         onClick={(e) => e.stopPropagation()}
         // 후보 목록이 없으면 바로 고칠 수 있게 입력 칸에 포커스 (있으면 기본대로 첫 후보)
         onOpenAutoFocus={(e) => {
-          if (ambiguous || !editable) return;
+          if (hasChoices || !editable) return;
           e.preventDefault();
           inputRef.current?.focus();
           inputRef.current?.select();
@@ -83,7 +93,7 @@ export default function WordPopover({ token, roma, candidates, selected, edited,
       >
         <WordPopoverBody
           token={token}
-          candidates={ambiguous ? candidates : []}
+          candidates={hasChoices ? candidates : []}
           selected={selected}
           editable={editable}
           editor={editor}

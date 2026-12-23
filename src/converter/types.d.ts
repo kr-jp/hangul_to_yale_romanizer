@@ -12,6 +12,7 @@ declare module '*/converter/y2h.js' {
   type RunInfo = { lead: string; tail: string; key: string; segments: string[]; vowel: boolean[] };
   export function reverseConvert(text: string, opts?: Y2HOpts): string;
   export function parseYaleWordCandidates(word: string, opts?: Y2HOpts, k?: number): YaleCandidate[];
+  export function isUncertain(word: string, opts?: Y2HOpts): boolean;
   export function analyzeToken(word: string): (RunInfo & { prefix: string; suffix: string }) | null;
   export function yaleRunsIn(text: string): RunInfo[];
   export function setFrequencyData(d: {

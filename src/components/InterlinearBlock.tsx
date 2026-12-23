@@ -19,6 +19,7 @@ export interface InterlinearBlockProps {
   tokens: string[];
   romas: string[];
   candidatesByWord: YaleCandidate[][] | null; // h2y는 null
+  uncertain: boolean[] | null; // 어절별로 틀리기 쉬운지 (y2h.js isUncertain). h2y는 null
   wordOverrides: ReadonlyMap<string, string>;
   format: OutputFormat;
   numbered: number; // 첫 예문의 번호, 0이면 번호 없음. 이 예문의 번호는 여기에 index를 더한 것
@@ -47,6 +48,7 @@ export default function InterlinearBlock({
   tokens,
   romas,
   candidatesByWord,
+  uncertain,
   wordOverrides,
   format,
   numbered,
@@ -108,6 +110,7 @@ export default function InterlinearBlock({
           token={tokens[i]}
           roma={romas[i]}
           candidates={candidates}
+          uncertain={!!uncertain?.[i]}
           selected={wordOverrides.get(tokens[i]) || candidates[0]?.hangul}
           edited={wordOverrides.has(tokens[i])}
           editable={editable}
