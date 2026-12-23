@@ -1,6 +1,6 @@
 // URL 공유 인코딩/디코딩 — 원본 dom.js의 b64Url* 구현을 바이트 단위로 동일 재현 (설계 문서 §3)
 // 기존에 공유된 URL이 새 버전에서도 그대로 열려야 한다
-import { parseGlosses } from './glosses.ts';
+import { parseGlosses, parseTranslations } from './glosses.ts';
 import type { ShareState } from './types';
 
 export function b64UrlEncode(text: string): string {
@@ -53,11 +53,13 @@ export function sanitizeShareState(raw: unknown): ShareState | null {
     f: r.f as ShareState['f'],
     n: !!r.n,
   };
+  if (Number.isSafeInteger(r.ns) && Number(r.ns) > 0) out.ns = Number(r.ns);
   if (isRecord(r.o)) {
     out.o = Object.fromEntries(Object.entries(r.o).filter(([, v]) => typeof v === 'string')) as Record<string, string>;
   }
   if (r.ge) out.ge = true;
   if (isRecord(r.g)) out.g = parseGlosses(r.g);
+  if (isRecord(r.t)) out.t = parseTranslations(r.t);
   if (r.h) out.h = true;
   // 사용자 사전 항목 (s = 구간 일치, w = 전체 일치) — 문자열 값만. 키·값의 Yale/한글 형식 검증은 dictFromJSON이
   // 적용 시점에. 첫 배포 때 링크의 m(구간 일치의 옛 이름)은 s로 옮긴다

@@ -77,6 +77,7 @@ export interface HistoryItem {
   pinned: boolean;
   tags: string[];
   glosses?: Record<string, string[]>; // 줄 텍스트 → 글로스. 없으면 생략
+  translations?: Record<string, string>; // 줄 텍스트 → 번역. 없으면 생략
 }
 
 export interface Example {
@@ -94,7 +95,7 @@ export interface YaleCandidate {
 }
 
 // 공유 URL(#s=, 예전 링크는 ?s=)의 JSON shape — 키명 1글자 그대로 유지 (§3)
-// ge/g는 Stage 5 신규 선택 키 — 부재 시 off/빈 Map (기존 URL 완전 호환)
+// ge/g/t/ns는 나중에 더한 선택 키 — 부재 시 off/빈 Map/1 (기존 URL 완전 호환)
 export interface ShareState {
   d: Direction;
   i: string;
@@ -104,9 +105,11 @@ export interface ShareState {
   il: boolean;
   f: OutputFormat;
   n: boolean;
+  ns?: number; // numberStart (첫 예문의 번호). 1이면 생략
   o?: Record<string, string>;
   ge?: boolean; // glossEnabled. false면 생략
   g?: Record<string, string[]>; // 글로스 (줄 텍스트 → 셀 배열). 비면 생략
+  t?: Record<string, string>; // 번역 (줄 텍스트 → 번역). 비면 생략
   h?: boolean; // keepHyphens (y2h 형태소 경계 '-' 표시). false면 생략
   // 입력에 쓰인 사용자 사전 항목 (s = 구간 일치, w = 전체 일치). 받는 쪽에서는 이번 세션에만 적용. 없으면 생략.
   // 2026-10 초기 링크의 m(구간 일치의 옛 이름)은 sanitizeShareState가 s로 옮긴다

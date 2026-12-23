@@ -2,7 +2,7 @@
 // 툴바(flex-wrap)의 항목으로 하나씩 놓이도록 Fragment로 반환한다 — 좁은 폭에서 스위치 단위로 줄이 바뀐다.
 // sepEnabled 스위치는 y2h에서 숨김. SeparatorControls는 h2y && sepEnabled일 때만 표시 (§4.10, §4.12)
 // keepHyphens(형태소 경계 '-' 표시) 스위치는 y2h에서만 표시 (2026-10-10)
-// 출력 스위치(예문 번호·탭 구분)는 ActionBar, 보기 스위치(나란히 보기·글로스 편집)는 InterlinearPanel,
+// 출력 스위치(예문 번호·탭 구분)는 ActionBar, 보기 스위치(나란히 보기·글로스·번역 편집)는 InterlinearPanel,
 // y2h의 입력 규칙 버튼은 입력 칸 라벨 줄(IOPanels의 inputAction)에 있다
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';

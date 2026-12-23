@@ -29,6 +29,7 @@
     "ruleY2HForeign": "Yale で使わない文字（b, d, g, j, r, v など）を含む部分は英語などとみなし、そのまま残します。",
     "labelFormat": "出力形式",
     "labelExampleNum": "例文番号",
+    "labelNumberStart": "開始番号",
     "labelDownload": "ダウンロード",
     "labelShare": "URL共有",
     "shareCopied": "共有URLをコピーしました!",
@@ -39,10 +40,11 @@
     "histSearchPlaceholder": "履歴を検索...",
     "addTagPrompt": "タグを入力",
     "noMatch": "一致する履歴がありません。",
-    "labelGloss": "グロス編集",
+    "labelGloss": "グロス・訳の編集",
     "labelTabCopy": "タブ区切り",
     "glossPlaceholder": "グロス",
-    "hintGloss": "3行目にグロスを入力します。空欄のままなら出力は従来の2行と同じです。",
+    "translationPlaceholder": "訳",
+    "hintGloss": "3行目にグロス、4行目に訳を入力します。訳は出力時に ‘ ’ で囲みます。どちらも空欄なら、出力は従来の2行と同じです。",
     "labelKeepHyphens": "原文の「-」を残す",
     "fileNotText": "テキストファイル（.txt など）のみ読み込めます",
     "histRestore": "復元",
@@ -121,7 +123,8 @@
     "freqFailed": "変換に必要な頻度データを読み込めなかったため、変換していません。インターネット接続を確認して、もう一度お試しください。続く場合は、ページを再読み込みしてください（入力は残ります）。",
     "retry": "再試行",
     "histGloss": "グロスあり",
-    "glossSaveFailed": "ブラウザの保存領域にグロスを保存できませんでした。タブを閉じる前に「バックアップ」でファイルに保存してください。"
+    "histTranslation": "訳あり",
+    "glossSaveFailed": "ブラウザの保存領域にグロスと訳を保存できませんでした。タブを閉じる前に「バックアップ」でファイルに保存してください。"
   },
   "ko": {
     "openHist": "변환 기록",
@@ -153,6 +156,7 @@
     "ruleY2HForeign": "Yale에 쓰지 않는 글자(b, d, g, j, r, v 등)\u2060가 든 부분은 영어 등으로 보고 그대로 둡니다.",
     "labelFormat": "출력 형식",
     "labelExampleNum": "예문 번호",
+    "labelNumberStart": "시작 번호",
     "labelDownload": "다운로드",
     "labelShare": "URL 공유",
     "shareCopied": "공유 URL이 복사되었습니다!",
@@ -163,10 +167,11 @@
     "histSearchPlaceholder": "기록 검색...",
     "addTagPrompt": "태그 입력",
     "noMatch": "일치하는 기록이 없습니다.",
-    "labelGloss": "글로스 편집",
+    "labelGloss": "글로스·번역 편집",
     "labelTabCopy": "탭 구분",
     "glossPlaceholder": "글로스",
-    "hintGloss": "셋째 행에 글로스를 입력합니다. 비워 두면 출력은 기존 2행과 동일합니다.",
+    "translationPlaceholder": "번역",
+    "hintGloss": "셋째 행에 글로스, 넷째 행에 번역을 입력합니다. 번역은 출력할 때 ‘ ’로 감쌉니다. 둘 다 비워 두면 출력은 기존 2행과 동일합니다.",
     "labelKeepHyphens": "원문의 \"-\" 유지",
     "fileNotText": "텍스트 파일(.txt 등)만 불러올 수 있습니다",
     "histRestore": "복원",
@@ -245,6 +250,7 @@
     "freqFailed": "변환에 필요한 빈도 데이터를 불러오지 못해 변환하지 않았습니다. 인터넷 연결을 확인하고 다시 시도해 주세요. 계속되면 페이지를 새로고침해 주세요 (입력은 남아 있습니다).",
     "retry": "다시 시도",
     "histGloss": "글로스 있음",
-    "glossSaveFailed": "브라우저 저장 공간에 글로스를 저장하지 못했습니다. 탭을 닫기 전에 '백업'으로 파일에 저장해 주세요."
+    "histTranslation": "번역 있음",
+    "glossSaveFailed": "브라우저 저장 공간에 글로스와 번역을 저장하지 못했습니다. 탭을 닫기 전에 '백업'으로 파일에 저장해 주세요."
   }
 }

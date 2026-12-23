@@ -1,5 +1,5 @@
 // 히스토리 항목 — dom.js renderHistory의 항목 렌더 이식 (설계 문서 §4.8). 카드가 아니라 괘선으로 나뉜 행
-// 본문 → 메타 한 줄(방향 · 시각 · sep: · labial: · 글로스 유무) → 태그 + 동작. sep:·labial:는 기술 표기라 하드코딩 유지 (§6)
+// 본문 → 메타 한 줄(방향 · 시각 · sep: · labial: · 글로스·번역 유무) → 태그 + 동작. sep:·labial:는 기술 표기라 하드코딩 유지 (§6)
 import { useMemo } from 'react';
 import { ArrowRight, Pin, Trash2, X } from 'lucide-react';
 import { useI18n } from '@/hooks/useI18n';
@@ -69,6 +69,7 @@ export default function HistoryItemCard({
           <span className={cn(META_ITEM, 'font-mono')}>{'sep:' + (item.opts.sep || '∅')}</span>
           <span className={cn(META_ITEM, 'font-mono')}>{item.opts.labial ? 'labial:on' : 'labial:off'}</span>
           {item.glosses && <span className={META_ITEM}>{t('histGloss')}</span>}
+          {item.translations && <span className={META_ITEM}>{t('histTranslation')}</span>}
         </div>
       </div>
       {/* 태그(왼쪽)와 동작(오른쪽)이 한 줄을 나눠 쓴다 — 메타 줄이 동작 버튼에 밀려 접히지 않게 */}

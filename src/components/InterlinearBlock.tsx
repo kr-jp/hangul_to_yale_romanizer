@@ -1,8 +1,8 @@
 // 인터리니어 블록 — 윗줄 원문 토큰, 아랫줄 변환 (설계 문서 §4.4)
-// 행 클릭 = formatSingleGlossedExample 결과 복사(Plain + タブ区切り ON이면 공백→탭, 글로스가 있으면 표(TSV)로 직접 만든다 —
-// lib/clipboard exampleClipboardText. 글로스 없으면 내부 위임으로 현행과 바이트 동일).
+// 행 클릭 = formatSingleGlossedExample 결과 복사(Plain + タブ区切り ON이면 공백→탭, 글로스나 번역이 있으면 표(TSV)로 직접 만든다 —
+// lib/clipboard exampleClipboardText. 둘 다 없으면 내부 위임으로 현행과 바이트 동일).
 // y2h 아랫줄 어절은 WordPopover로 후보 선택·직접 입력(사용자 사전) — 클릭이 행 복사로 버블되지 않게 차단.
-// 글로스 모드(Stage 5 §2.1): 어절-컬럼 레이아웃 + 어절별 글로스 input. off면 현행 2행 그대로.
+// 글로스 모드(Stage 5 §2.1): 어절-컬럼 레이아웃 + 어절별 글로스 input, 그 아래에 번역 input. off면 현행 2행 그대로.
 import { Fragment } from 'react';
 import { CopyIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -21,14 +21,22 @@ export interface InterlinearBlockProps {
   candidatesByWord: YaleCandidate[][] | null; // h2y는 null
   wordOverrides: ReadonlyMap<string, string>;
   format: OutputFormat;
-  numbered: boolean;
+  numbered: number; // 첫 예문의 번호, 0이면 번호 없음. 이 예문의 번호는 여기에 index를 더한 것
   glossEnabled: boolean;
   gloss: string[]; // 토큰 수로 패딩 완료본 (Panel이 부착·패딩 — gloss-format은 길이 방어 안 함)
+  translation: string;
   tabCopy: boolean; // タブ区切り — Plain 복사 시 공백→탭 치환 (메인 복사 버튼과 통일)
   onCopied?(): void; // 행 복사 시 호출 (히스토리 확정용)
   editor: WordEditor | null; // y2h 어절 편집 (h2y는 null)
-  onGlossChange(tokenIndex: number, value: string): void; // Panel이 lineKey 커링
+  // Panel이 lineKey 커링
+  onGlossChange(tokenIndex: number, value: string): void;
+  onTranslationChange(value: string): void;
 }
+
+// 글로스·번역 칸 — 밑줄 필드. 포커스 시 밑줄을 잉크색 2px로(안쪽 그림자 1px를 더해 높이는 그대로).
+// 모바일은 16px (iOS Safari의 포커스 확대 방지 — ui/input과 같은 이유)
+const FIELD =
+  'rounded-none border-0 border-b border-input bg-transparent px-0 py-0.5 text-base text-foreground placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-primary focus-visible:shadow-[inset_0_-1px_0_0_var(--color-primary)] focus-visible:outline-hidden md:text-md';
 
 // 2행 레이아웃의 어절 1개 — 어절 안(Yale의 '-' 뒤 등)에서 줄이 바뀌지 않게 통째로 묶는다
 // ('…mal-hayss-' / 'ta'처럼 꼬리만 다음 줄로 넘어가던 문제). 줄보다 긴 어절만 안에서 끊는다
@@ -44,10 +52,12 @@ export default function InterlinearBlock({
   numbered,
   glossEnabled,
   gloss,
+  translation,
   tabCopy,
   onCopied,
   editor,
   onGlossChange,
+  onTranslationChange,
 }: InterlinearBlockProps) {
   const { t } = useI18n();
 
@@ -58,6 +68,7 @@ export default function InterlinearBlock({
       numbered,
       exampleIndex: index,
       tabCopy,
+      translation: glossEnabled ? translation : undefined,
     });
     onCopied?.();
     void copyText(text).then((ok) => toast(t(ok ? 'copied' : 'copyFailed'), { duration: 2000 }));
@@ -111,39 +122,50 @@ export default function InterlinearBlock({
     // 어절-컬럼 레이아웃 — flex-wrap으로 어절 컬럼이 통째로 줄바꿈 (§2.1)
     return (
       <div onClick={handleCopy} className={rowClass}>
-        <div className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-2">
-          {tokens.map((tk, i) => {
-            const value = gloss[i] ?? '';
-            return (
-              <div key={i} className="inline-flex flex-col items-start gap-1">
-                {/* H1 폰트 분리는 2행 레이아웃과 동일 — 윗줄: h2y=sans / y2h=mono */}
-                <span className={cn('text-md text-foreground', candidatesByWord ? 'font-mono' : 'font-sans')}>
-                  {tk}
-                </span>
-                <span className={cn('text-md text-foreground', candidatesByWord ? 'font-sans' : 'font-mono')}>
-                  {renderRoma(i)}
-                </span>
-                <input
-                  value={value}
-                  onChange={(e) => onGlossChange(i, e.target.value)}
-                  // 입력 클릭이 행 복사로 버블되면 안 됨 (CandidateWord와 동일 규칙)
-                  onClick={(e) => e.stopPropagation()}
-                  placeholder={t('glossPlaceholder')}
-                  aria-label={`${t('labelGloss')}: ${tk}`}
-                  spellCheck={false}
-                  // 너비: min-w-full로 컬럼 자연 폭(max-content = max(토큰, 로마자)) 채움 +
-                  // field-sizing:content로 입력 내용이 더 길면 컬럼과 함께 늘어남.
-                  // (구 ch 계산은 CJK가 1ch보다 넓어 과소 측정 → 글로스 잘림이라 제거)
-                  // size=4: field-sizing 미지원 브라우저에서 input 기본 고유폭(~20ch)이
-                  // 컬럼을 부풀리지 않게 — 그 경우 min-w-full(컬럼 폭)만으로 동작
-                  size={4}
-                  // 밑줄 필드 — 포커스 시 밑줄을 잉크색 2px로(안쪽 그림자 1px를 더해 높이는 그대로).
-                  // 모바일은 16px (iOS Safari의 포커스 확대 방지 — ui/input과 같은 이유)
-                  className="min-w-full [field-sizing:content] rounded-none border-0 border-b border-input bg-transparent px-0 py-0.5 font-mono text-base text-foreground placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-primary focus-visible:shadow-[inset_0_-1px_0_0_var(--color-primary)] focus-visible:outline-hidden md:text-md"
-                />
-              </div>
-            );
-          })}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {tokens.map((tk, i) => {
+              const value = gloss[i] ?? '';
+              return (
+                <div key={i} className="inline-flex flex-col items-start gap-1">
+                  {/* H1 폰트 분리는 2행 레이아웃과 동일 — 윗줄: h2y=sans / y2h=mono */}
+                  <span className={cn('text-md text-foreground', candidatesByWord ? 'font-mono' : 'font-sans')}>
+                    {tk}
+                  </span>
+                  <span className={cn('text-md text-foreground', candidatesByWord ? 'font-sans' : 'font-mono')}>
+                    {renderRoma(i)}
+                  </span>
+                  <input
+                    value={value}
+                    onChange={(e) => onGlossChange(i, e.target.value)}
+                    // 입력 클릭이 행 복사로 버블되면 안 됨 (CandidateWord와 동일 규칙)
+                    onClick={(e) => e.stopPropagation()}
+                    placeholder={t('glossPlaceholder')}
+                    aria-label={`${t('glossPlaceholder')}: ${tk}`}
+                    spellCheck={false}
+                    // 너비: min-w-full로 컬럼 자연 폭(max-content = max(토큰, 로마자)) 채움 +
+                    // field-sizing:content로 입력 내용이 더 길면 컬럼과 함께 늘어남.
+                    // (구 ch 계산은 CJK가 1ch보다 넓어 과소 측정 → 글로스 잘림이라 제거)
+                    // size=4: field-sizing 미지원 브라우저에서 input 기본 고유폭(~20ch)이
+                    // 컬럼을 부풀리지 않게 — 그 경우 min-w-full(컬럼 폭)만으로 동작
+                    size={4}
+                    className={cn(FIELD, 'min-w-full font-mono [field-sizing:content]')}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <input
+            value={translation}
+            onChange={(e) => onTranslationChange(e.target.value)}
+            onClick={(e) => e.stopPropagation()}
+            placeholder={t('translationPlaceholder')}
+            aria-label={`${t('translationPlaceholder')}: ${tokens.join(' ')}`}
+            // 너비는 글로스 칸처럼 내용만큼 — 줄 끝까지 그으면 밑줄이 행의 괘선과 겹선으로 보인다.
+            // size=80은 field-sizing 미지원 브라우저의 너비
+            size={80}
+            className={cn(FIELD, 'mt-2 block min-w-64 max-w-full font-sans [field-sizing:content]')}
+          />
         </div>
         {copyButton}
       </div>

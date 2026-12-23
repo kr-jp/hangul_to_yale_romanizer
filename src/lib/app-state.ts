@@ -1,6 +1,13 @@
 // 앱의 상태와 그 변화 (useReducer). 화면(App.tsx)과 떼어 두어 단위 테스트로 확인한다
-import { collectShareGlosses } from './convert-pipeline.ts';
-import { carryGlosses, dropDetached, type DetachedGloss } from './glosses.ts';
+import { collectShareGlosses, collectShareTranslations } from './convert-pipeline.ts';
+import {
+  carryGlosses,
+  carryTranslations,
+  dropDetached,
+  dropDetachedTranslations,
+  type DetachedGloss,
+  type DetachedTranslation,
+} from './glosses.ts';
 import { normalizeInput, splitLines } from './input-text.ts';
 import {
   historyDirection,
@@ -25,6 +32,7 @@ export interface AppState {
   sepChar: string; // raw 문자열 — 사용 시 .slice(0,1)
   interlinear: boolean;
   numbered: boolean;
+  numberStart: number; // 첫 예문의 번호 — 논문의 예문 번호를 이어서 붙일 때
   format: OutputFormat;
   tabCopy: boolean; // タブ区切り — 복사할 때 공백을 탭으로 (기본 ON). 취향 설정이라 공유 URL에는 넣지 않는다
   keepHyphens: boolean; // y2h 형태소 경계 '-'를 한글 출력에 남김 (기본 OFF)
@@ -34,13 +42,27 @@ export interface AppState {
   sessionDict: UserDict;
   glossEnabled: boolean;
   glosses: Map<string, string[]>; // 줄 텍스트(splitLines) → 단어별 글로스
-  detachedGlosses: readonly DetachedGloss[]; // 입력을 고치는 동안 잠시 자리를 잃은 글로스 (glosses.ts)
+  translations: Map<string, string>; // 줄 텍스트 → 번역. 글로스와 함께 glossEnabled로 켜고 끈다
+  // 입력을 고치는 동안 잠시 자리를 잃은 글로스와 번역 (glosses.ts)
+  detachedGlosses: readonly DetachedGloss[];
+  detachedTranslations: readonly DetachedTranslation[];
 }
+
+// 입력이 다른 글로 바뀌면 그 글에는 자리를 잃은 것이 없다
+const NOTHING_DETACHED = { detachedGlosses: [], detachedTranslations: [] };
 
 export type OptionPatch = Partial<
   Pick<
     AppState,
-    'labial' | 'interlinear' | 'numbered' | 'sepEnabled' | 'sepChar' | 'glossEnabled' | 'tabCopy' | 'keepHyphens'
+    | 'labial'
+    | 'interlinear'
+    | 'numbered'
+    | 'numberStart'
+    | 'sepEnabled'
+    | 'sepChar'
+    | 'glossEnabled'
+    | 'tabCopy'
+    | 'keepHyphens'
   >
 >;
 
@@ -52,6 +74,7 @@ export type AppAction =
   | { type: 'SET_FORMAT'; value: OutputFormat }
   | { type: 'CHANGE_SESSION_DICT'; change: Partial<DictChange> }
   | { type: 'SET_GLOSS'; lineKey: string; tokenIndex: number; value: string }
+  | { type: 'SET_TRANSLATION'; lineKey: string; value: string }
   | { type: 'RESTORE_HISTORY'; item: HistoryItem }
   | { type: 'APPLY_SHARE'; share: ShareState };
 
@@ -59,27 +82,32 @@ export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case 'SET_INPUT': {
       const { value, caret } = action;
-      if (caret === undefined) return { ...state, input: value, detachedGlosses: [] };
-      if (state.glosses.size === 0) return { ...state, input: value };
+      if (caret === undefined) return { ...state, input: value, ...NOTHING_DETACHED };
+      if (state.glosses.size === 0 && state.translations.size === 0) return { ...state, input: value };
       // 불러온 파일의 줄바꿈이 \r\n이어도 입력란은 \n으로 돌려주므로 맞춰서 비교한다
       const clean = (text: string) => normalizeInput(text, state.direction).replace(/\r\n?/g, '\n');
-      const { glosses, detached } = carryGlosses(
-        clean(state.input),
-        clean(value),
-        state.glosses,
-        state.detachedGlosses,
-        clean(value.slice(0, caret)).length,
-      );
-      return { ...state, input: value, glosses, detachedGlosses: detached };
+      const before = clean(state.input);
+      const after = clean(value);
+      const at = clean(value.slice(0, caret)).length;
+      const words = carryGlosses(before, after, state.glosses, state.detachedGlosses, at);
+      const lines = carryTranslations(before, after, state.translations, state.detachedTranslations, at);
+      return {
+        ...state,
+        input: value,
+        glosses: words.glosses,
+        detachedGlosses: words.detached,
+        translations: lines.translations,
+        detachedTranslations: lines.detached,
+      };
     }
     case 'SET_DIRECTION': {
       // 활성 방향 재선택 무시. 현재 입력을 보관하고 전환할 방향의 입력을 꺼낸다
       if (action.value === state.direction) return state;
       const drafts = { ...state.drafts, [state.direction]: state.input };
-      return { ...state, direction: action.value, input: drafts[action.value], drafts, detachedGlosses: [] };
+      return { ...state, direction: action.value, input: drafts[action.value], drafts, ...NOTHING_DETACHED };
     }
     case 'RESTORE_HISTORY': {
-      // 기록한 때의 방향·입력·옵션·글로스로. 지금 입력은 호출 측이 먼저 기록해 둔다 (App commitHistory)
+      // 기록한 때의 방향·입력·옵션·글로스·번역으로. 지금 입력은 호출 측이 먼저 기록해 둔다 (App commitHistory)
       const { item } = action;
       const direction = historyDirection(item);
       const drafts =
@@ -91,6 +119,11 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         for (const line of splitLines(item.text, direction)) glosses.delete(line);
         for (const [line, row] of Object.entries(item.glosses)) glosses.set(line, row);
       }
+      const translations = new Map(state.translations);
+      if (item.translations) {
+        for (const line of splitLines(item.text, direction)) translations.delete(line);
+        for (const [line, text] of Object.entries(item.translations)) translations.set(line, text);
+      }
       return {
         ...state,
         direction,
@@ -100,9 +133,10 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         sepChar: sep,
         // 구분자를 쓴 기록이면 켜서 같은 결과를 재현 (빈 구분자는 켜짐·꺼짐 어느 쪽이든 결과가 같다)
         sepEnabled: sep ? true : state.sepEnabled,
-        glossEnabled: item.glosses ? true : state.glossEnabled,
+        glossEnabled: item.glosses || item.translations ? true : state.glossEnabled,
         glosses,
-        detachedGlosses: [],
+        translations,
+        ...NOTHING_DETACHED,
       };
     }
     case 'SET_OPTION':
@@ -130,16 +164,24 @@ export function appReducer(state: AppState, action: AppAction): AppState {
           : detached,
       };
     }
+    case 'SET_TRANSLATION': {
+      const { lineKey, value } = action;
+      const detached = state.detachedTranslations;
+      return {
+        ...state,
+        translations: new Map(state.translations).set(lineKey, value),
+        detachedTranslations: detached.length
+          ? dropDetachedTranslations(normalizeInput(state.input, state.direction), lineKey, detached)
+          : detached,
+      };
+    }
     case 'APPLY_SHARE': {
       // ShareState 전체를 한 번에 적용. 무효한 d·f는 지금 값을 유지
       const s = action.share;
       const direction = s.d === 'y2h' || s.d === 'h2y' ? s.d : state.direction;
-      const glosses = new Map<string, string[]>();
-      for (const [line, row] of Object.entries(s.g ?? {})) {
-        glosses.set(line, row);
-        // 입력을 정리하는 규칙(normalizeInput)이 달랐던 때의 링크도 지금의 줄 텍스트로 찾을 수 있게
-        glosses.set(normalizeInput(line, direction), row);
-      }
+      // 입력을 정리하는 규칙(normalizeInput)이 달랐던 때의 링크도 지금의 줄 텍스트로 찾을 수 있게 두 가지로 넣는다
+      const byLine = <T>(rows: Record<string, T> = {}) =>
+        new Map(Object.entries(rows).flatMap(([line, v]) => [[line, v], [normalizeInput(line, direction), v]] as const));
       return {
         direction,
         input: s.i || '',
@@ -149,14 +191,16 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         sepEnabled: !!s.se,
         interlinear: !!s.il,
         numbered: !!s.n,
+        numberStart: s.ns ?? 1,
         format: isValidFormat(s.f) ? s.f : state.format,
         tabCopy: state.tabCopy, // 공유 대상 아님 — 방문자 설정 유지
         keepHyphens: !!s.h,
         wordOverrides: new Map(Object.entries(s.o ?? {})),
         sessionDict: s.u ? dictFromJSON({ segment: s.u.s, whole: s.u.w }) : EMPTY_DICT,
         glossEnabled: !!s.ge,
-        glosses,
-        detachedGlosses: [],
+        glosses: byLine(s.g),
+        translations: byLine(s.t),
+        ...NOTHING_DETACHED,
       };
     }
   }
@@ -165,7 +209,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 // 지금 상태 → 공유 링크·백업·초안에 담는 형태. 기본값인 선택 키는 생략한다 (예전 링크와 같은 모양)
 export function toShareState(
   state: AppState,
-  part: { sep: string; glosses: Record<string, string[]>; dict: UserDict },
+  part: { sep: string; glosses: Record<string, string[]>; translations: Record<string, string>; dict: UserDict },
 ): ShareState {
   const share: ShareState = {
     d: state.direction,
@@ -177,9 +221,11 @@ export function toShareState(
     f: state.format,
     n: state.numbered,
   };
+  if (state.numberStart !== 1) share.ns = state.numberStart;
   if (state.wordOverrides.size > 0) share.o = Object.fromEntries(state.wordOverrides);
   if (state.glossEnabled) share.ge = true;
   if (Object.keys(part.glosses).length > 0) share.g = part.glosses;
+  if (Object.keys(part.translations).length > 0) share.t = part.translations;
   if (state.keepHyphens) share.h = true;
   if (part.dict.segment.size || part.dict.whole.size) {
     const { segment, whole } = dictToJSON(part.dict);
@@ -206,6 +252,7 @@ export function toDraft(state: AppState): Draft {
     state: toShareState(state, {
       sep: state.sepChar,
       glosses: collectShareGlosses(lines, state.glosses),
+      translations: collectShareTranslations(lines, state.translations),
       dict: state.sessionDict,
     }),
     other: state.drafts[other],
@@ -230,6 +277,7 @@ export function initAppState(link: { search: string; hash: string; linkApplied: 
     sepChar: '',
     interlinear: true,
     numbered: false,
+    numberStart: 1,
     format: readFormat(),
     tabCopy: readTabCopy(),
     keepHyphens: readKeepHyphens(),
@@ -237,7 +285,8 @@ export function initAppState(link: { search: string; hash: string; linkApplied: 
     sessionDict: EMPTY_DICT,
     glossEnabled: false,
     glosses: new Map(),
-    detachedGlosses: [],
+    translations: new Map(),
+    ...NOTHING_DETACHED,
   };
   const draft = parseDraft(readDraftRaw());
   const share = link.linkApplied && draft ? null : decodeShareState(link.search, link.hash);

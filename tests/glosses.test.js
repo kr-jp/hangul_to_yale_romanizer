@@ -1,12 +1,12 @@
-// 입력을 고쳤을 때 글로스 이어받기 (src/lib/glosses.ts, src/lib/app-state.ts SET_INPUT·SET_GLOSS)
-// 바뀌지 않은 단어의 글로스는 남고, 글자가 달라진 단어에는 붙지 않는다
+// 입력을 고쳤을 때 글로스와 번역 이어받기 (src/lib/glosses.ts, src/lib/app-state.ts SET_INPUT·SET_GLOSS·SET_TRANSLATION)
+// 바뀌지 않은 단어의 글로스는 남고, 글자가 달라진 단어에는 붙지 않는다. 번역은 고치는 줄을 따라간다
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { appReducer, initAppState } from '../src/lib/app-state.ts';
 import { splitLines } from '../src/lib/input-text.ts';
-import { parseGlosses } from '../src/lib/glosses.ts';
+import { parseGlosses, parseTranslations } from '../src/lib/glosses.ts';
 
 // 입력란 흉내 — 커서(|)를 두고 글자를 넣고 지운다
 function editor(text, direction = 'h2y') {
@@ -33,6 +33,9 @@ function editor(text, direction = 'h2y') {
       glosses.forEach((value, tokenIndex) => ed.dispatch({ type: 'SET_GLOSS', lineKey, tokenIndex, value }));
       return ed;
     },
+    translate(row, value) {
+      return ed.dispatch({ type: 'SET_TRANSLATION', lineKey: splitLines(state.input, direction)[row], value });
+    },
     // 커서를 낱말 앞(before) 또는 뒤(after)로
     before(word) {
       caret = state.input.indexOf(word);
@@ -58,7 +61,13 @@ function editor(text, direction = 'h2y') {
       change(state.input.slice(0, caret) + s + state.input.slice(caret + n), caret + s.length);
       return ed;
     },
+    // 고치기 전의 글로 되돌린다 (실행 취소) — 커서는 되돌린 자리의 끝
+    undoTo(text, at) {
+      change(text, at);
+      return ed;
+    },
     glosses: () => splitLines(state.input, direction).map((line) => state.glosses.get(line) ?? null),
+    translations: () => splitLines(state.input, direction).map((line) => state.translations.get(line) || ''),
   };
   return ed;
 }
@@ -386,7 +395,164 @@ test('긴 글에서 글로스가 붙은 줄을 오래 고쳐도 메모리가 크
   assert.ok(grown < (inputMB * typed) / 5, `${grown.toFixed(1)}MB (입력 ${inputMB.toFixed(2)}MB)`);
 });
 
-test('외부 값 읽기 — 배열이 아닌 항목은 버리고, 빈 칸은 빈 문자열로', () => {
+test('외부 값 읽기 — 배열이 아닌 항목은 버리고, 빈 칸은 빈 문자열로. 번역은 문자열만', () => {
   assert.deepEqual(parseGlosses({ 가: ['a', null, 3], 나: 'x', 다: { 0: 'a' } }), { 가: ['a', '', '3'] });
-  for (const bad of [null, undefined, 5, 'x', ['a']]) assert.deepEqual(parseGlosses(bad), {});
+  assert.deepEqual(parseTranslations({ 가: 'a', 나: ['x'], 다: null, 라: 3 }), { 가: 'a' });
+  for (const bad of [null, undefined, 5, 'x', ['a']]) {
+    assert.deepEqual(parseGlosses(bad), {});
+    assert.deepEqual(parseTranslations(bad), {});
+  }
+});
+
+// ===== 번역 =====
+describe('번역은 고치는 줄을 따라간다', () => {
+  const TWO = '철수가 책을 읽었다\n영희가 왔다';
+  const two = () => editor(TWO).translate(0, 'A').translate(1, 'B');
+
+  test('단어를 고치거나 넣거나 지워도 남고, 다른 줄은 그대로', () => {
+    const ed = two().after('책을').backspace(2).type('신문을');
+    assert.equal(ed.text, '철수가 신문을 읽었다\n영희가 왔다');
+    assert.deepEqual(ed.translations(), ['A', 'B']);
+    assert.deepEqual(ed.before('철수가').type('어제 ').after('읽었다').type('고 했다.').translations(), ['A', 'B']);
+    assert.deepEqual(ed.after('왔다').type('!').before('영희가').replace(4, '').translations(), ['A', 'B']);
+  });
+
+  test('줄을 위아래로 옮기거나 사이에 새 줄을 넣는다', () => {
+    const ed = two().before('영희가').replace(0, '새 줄\n');
+    assert.deepEqual(ed.translations(), ['A', '', 'B']);
+    // 첫 줄을 잘라 내어 맨 끝에 붙인다
+    ed.before('철수가').replace('철수가 책을 읽었다\n'.length, '').after('왔다').replace(0, '\n철수가 책을 읽었다');
+    assert.equal(ed.text, '새 줄\n영희가 왔다\n철수가 책을 읽었다');
+    assert.deepEqual(ed.translations(), ['', 'B', 'A']);
+  });
+
+  test('줄을 나누면 글자가 많은 쪽에 남고, 합치면 잇는다', () => {
+    assert.deepEqual(two().before('책을').type('\n').translations(), ['', 'A', 'B']); // 철수가 / 책을 읽었다
+    assert.deepEqual(two().before('읽었다').type('\n').translations(), ['A', '', 'B']); // 철수가 책을 / 읽었다
+    const ed = two().before('영희가').backspace().type(' ');
+    assert.deepEqual(ed.translations(), ['A B']);
+    assert.deepEqual(ed.backspace().type('\n').translations(), ['A', 'B']); // 그 자리에서 다시 나누면 각각으로
+  });
+
+  test('다른 문장으로 바꾸면 빈칸 — 골라서 붙여 넣거나, 골라서 새로 치거나, 비우고 새로 쓴다', () => {
+    const line = '철수가 책을 읽었다';
+    assert.deepEqual(two().before(line).replace(line.length, '비가 많이 온다').translations(), ['', 'B']);
+    assert.deepEqual(two().before(line).replace(line.length, '비').type('가 온다').translations(), ['', 'B']);
+    assert.deepEqual(two().after(line).backspace(line.length).type('비가 온다').translations(), ['', 'B']);
+  });
+
+  test('되돌리면 돌아온다 — 지운 줄, 절반 넘게 바꾼 줄, 여러 줄에 걸쳐 지운 것, 그 앞에 고친 것까지', () => {
+    const THREE = '철수가 책을 읽었다\n번역이 없는 줄\n영희가 왔다';
+    const three = () => editor(THREE).translate(0, 'A').translate(2, 'B');
+    const cut = (from, to) => [THREE.indexOf(from), THREE.indexOf(to) - THREE.indexOf(from)];
+    for (const [at, n, s] of [
+      [...cut('철수가', '번역이'), ''],
+      [...cut('철수가', '었다'), '비가 왔다. 바람도 불'],
+      [...cut('책을', '\n번역이'), '긴 글을 붙여 넣는다'],
+      [...cut('줄', '왔다'), ''],
+      [...cut('을 읽', '가 왔다'), ''],
+      [...cut('이 없', '희가'), '\n줄\n'],
+    ]) {
+      const ed = three();
+      ed.after('철수가').type('도'); // 먼저 고친 것
+      const edited = ed.text;
+      const shift = at > 0 ? 1 : 0;
+      ed.undoTo(edited.slice(0, at + shift) + s + edited.slice(at + shift + n), at + shift + s.length);
+      ed.undoTo(edited, at + shift + n);
+      assert.deepEqual(ed.translations(), ['A', '', 'B'], JSON.stringify([at, n, s]));
+      ed.after('철수가도').backspace();
+      assert.equal(ed.text, THREE);
+      assert.deepEqual(ed.translations(), ['A', '', 'B'], JSON.stringify([at, n, s]));
+    }
+  });
+
+  test('지운 번역은 예전 글로 돌아와도 되살아나지 않는다', () => {
+    const ed = two().after('왔다').type('!').translate(1, '');
+    assert.deepEqual(ed.backspace().translations(), ['A', '']);
+  });
+
+  test('파일을 불러오면 이어받지 않는다', () => {
+    const ed = two().dispatch({ type: 'SET_INPUT', value: '철수가 책을 읽었다.' });
+    assert.deepEqual(ed.translations(), ['']);
+  });
+});
+
+// 번역의 키도 줄 텍스트다
+describe('똑같은 줄의 번역', () => {
+  const LONG = '철수가 책을 읽었다고 했다';
+  const SHORT = '철수가 책을 읽었다';
+
+  test('있는 문장으로 시작하는 긴 문장을 아래에 써도 윗줄의 번역이 옮아 오지 않고, 윗줄도 그대로', () => {
+    const ed = editor(SHORT).translate(0, 'A').type('\n').type(SHORT);
+    assert.deepEqual(ed.translations(), ['A', 'A']); // 똑같은 동안은 함께 보인다
+    assert.deepEqual(ed.type('고 했다').translations(), ['A', '']);
+    assert.deepEqual(ed.translate(1, 'B').backspace(4).translations(), ['A', 'A']);
+    assert.deepEqual(ed.type('는 말').translations(), ['A', 'B']);
+  });
+
+  test('번역이 없는 줄과 똑같아지면 번역이 보이고, 다시 달라지면 그 줄에 남지 않는다', () => {
+    const ed = editor(`${SHORT}\n${LONG}`).translate(1, 'B').after(LONG).backspace(4);
+    assert.equal(ed.text, `${SHORT}\n${SHORT}`);
+    assert.deepEqual(ed.translations(), ['B', 'B']);
+    assert.deepEqual(ed.type('면서').translations(), ['', 'B']);
+  });
+
+  test('줄을 복사해 고치면 빈칸 — 원래 줄은 그대로', () => {
+    const ed = editor(SHORT).translate(0, 'A').replace(0, `\n${SHORT}`);
+    assert.deepEqual(ed.backspace(3).type('샀다').translations(), ['A', '']);
+  });
+
+  test('똑같은 동안 직접 고치면 두 줄 모두의 번역이다', () => {
+    const ed = editor(`${SHORT}\n${LONG}`).translate(0, 'A').translate(1, 'B').after(LONG).backspace(4);
+    ed.translate(1, 'C');
+    assert.deepEqual(ed.type('면서').translations(), ['C', 'C']);
+  });
+
+  test('잘라 둔 문장의 번역은, 그 문장으로 시작하는 문장을 쳐도 남아 있다', () => {
+    const ed = editor(SHORT).translate(0, 'A').before(SHORT).replace(SHORT.length, '').type(LONG);
+    assert.deepEqual(ed.translations(), ['']);
+    assert.deepEqual(ed.replace(0, `\n${SHORT}`).translations(), ['', 'A']);
+  });
+});
+
+// 고칠 때마다 줄 텍스트가 달라진다. 거쳐 간 글마다 번역이 남으면 메모리도 늘고, 나중에 그 글을 쳤을 때 엉뚱한 번역이 나온다
+test('줄을 오래 고쳐도 번역은 하나다', () => {
+  const ed = editor(LINE).translate(0, 'A').type(' 정말'.repeat(50)).backspace(150);
+  assert.equal(ed.text, LINE);
+  assert.deepEqual([...ed.state.translations], [[LINE, 'A']]);
+});
+
+test('무작위 편집 — 한 줄 안에서 고치면 번역이 그대로고, 모두 되돌리면 단계마다 처음과 같다', () => {
+  const random = seeded(20261223);
+  const PUT = [' ', '\n', '\n', '.', 'a', '가', ' 나', '\n가 ', 'x\ny', '새 문장을 붙여 넣는다'];
+  let kept = 0;
+  let undone = 0;
+  for (let round = 0; round < 300; round++) {
+    // 줄마다 다른 글자
+    const word = () => 'abcdefghijklmnopqrstuvwxyz'[random(26)] + '가나다라마바사아자차카타파하'[random(14)] + random(100);
+    const rows = Array.from({ length: 2 + random(3) }, () => Array.from({ length: 3 + random(4) }, word).join(' '));
+    const ed = editor(rows.join('\n'));
+    rows.forEach((_, i) => random(4) && ed.translate(i, `T${i}`));
+    const past = [];
+    for (let step = 1 + random(8); step > 0; step--) {
+      const { text } = ed;
+      const p = random(text.length + 1);
+      const cut = Math.min(random(2) ? 0 : 1 + random(random(3) ? 4 : 40), text.length - p);
+      const put = cut && random(2) ? '' : PUT[random(PUT.length)];
+      const before = ed.translations();
+      past.push({ text, at: p + cut, translations: before });
+      ed.undoTo(text.slice(0, p) + put + text.slice(p + cut), p + put.length);
+      const row = text.slice(text.lastIndexOf('\n', p - 1) + 1).split('\n')[0];
+      if (!text.slice(p, p + cut).includes('\n') && !put.includes('\n') && row.trim() && cut * 3 < row.length) {
+        assert.deepEqual(ed.translations(), before, `${JSON.stringify(text)} ${p} ${cut} ${JSON.stringify(put)}`);
+        kept++;
+      }
+    }
+    for (const { text, at, translations } of past.reverse()) {
+      ed.undoTo(text, at);
+      assert.deepEqual(ed.translations(), translations, JSON.stringify(text));
+      undone++;
+    }
+  }
+  assert.ok(kept > 400 && undone > 1000, `${kept}, ${undone}`);
 });

@@ -34,6 +34,7 @@ describe('Plain 출력 — 줄·공백 보존', () => {
   test('예문 번호는 내용이 있는 줄에만, 빈 줄은 유지', () => {
     assert.equal(plain('ka\n\nna', { numbered: true }), '(1) 가\n\n(2) 나');
     assert.equal(plain('한국\n\n사람', { direction: 'h2y', numbered: true }), '(1) hankwuk\n\n(2) salam');
+    assert.equal(plain('한국\n\n사람', { direction: 'h2y', numbered: 12 }), '(12) hankwuk\n\n(13) salam');
   });
 
   test('keepHyphens 옵션이 출력에 반영', () => {

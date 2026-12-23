@@ -2,7 +2,7 @@
 import { convert } from '../converter/h2y.js';
 import { parseYaleWordCandidates } from '../converter/y2h.js';
 import { formatPlain, formatLeipzigTSV, formatLatex, formatMarkdown } from '../converter/format.js';
-import { attachGlosses, formatGlossedOutput, hasAnyGloss } from './gloss-format.js';
+import { attachGlosses, formatGlossedOutput, hasAnnotations, type GlossedExample } from './gloss-format.js';
 import { normalizeInput, splitLines } from './input-text.ts';
 import type { ConvertOpts, Direction, Example, OutputFormat, YaleCandidate } from './types';
 
@@ -71,11 +71,11 @@ function convertPlainText(
 }
 
 // 예문 번호: 내용이 있는 줄에만 (n)을 붙이고 빈 줄은 그대로 둔다
-function numberLines(text: string): string {
-  let n = 0;
+function numberLines(text: string, first: number): string {
+  let n = first;
   return text
     .split(/\r?\n/)
-    .map((line) => (line.trim() ? `(${++n}) ${line.trim()}` : ''))
+    .map((line) => (line.trim() ? `(${n++}) ${line.trim()}` : ''))
     .join('\n');
 }
 
@@ -94,43 +94,73 @@ export function collectShareGlosses(
   return out;
 }
 
-// 글로스 3행 블록의 표(TSV) — Plain + タブ区切り 복사용 (lib/clipboard toClipboardText의 table).
-// buildFormattedOutput의 글로스 분기와 같은 예문을 TSV 형식으로. 글로스가 붙은 예문이 없으면 null
+// 공유·백업용 번역 — collectShareGlosses와 같은 조건
+export function collectShareTranslations(
+  lines: string[],
+  translations: ReadonlyMap<string, string>,
+): Record<string, string> {
+  return Object.fromEntries(
+    lines.flatMap((line) => {
+      const text = translations.get(line);
+      return text?.trim() ? [[line, text]] : [];
+    }),
+  );
+}
+
+// 출력에 더하는 글로스와 번역. enabled = 출력 게이트, 두 Map의 키는 줄 텍스트(trim) (§2.2)
+export interface GlossLayer {
+  enabled: boolean;
+  map: ReadonlyMap<string, string[]>;
+  translations?: ReadonlyMap<string, string>;
+}
+
+// 글로스나 번역이 붙은 예문들. 하나도 없으면 null
+function buildGlossedExamples(
+  text: string,
+  opts: ConvertOpts,
+  direction: Direction,
+  overrides: ReadonlyMap<string, string>,
+  { enabled, map, translations }: GlossLayer,
+): GlossedExample[] | null {
+  if (!enabled || (map.size === 0 && !translations?.size)) return null;
+  const examples = buildExamples(text, opts, direction, overrides);
+  const glossed = attachGlosses(examples, splitLines(text, direction), map, translations);
+  return hasAnnotations(glossed) ? glossed : null;
+}
+
+// 글로스·번역 블록의 표(TSV) — Plain + タブ区切り 복사용 (lib/clipboard toClipboardText의 table).
+// buildFormattedOutput의 글로스 분기와 같은 예문을 TSV 형식으로. 글로스나 번역이 붙은 예문이 없으면 null
 export function buildGlossTable(
   text: string,
   opts: ConvertOpts,
-  numbered: boolean,
+  numbered: number,
   direction: Direction,
   overrides: ReadonlyMap<string, string>,
-  gloss: { enabled: boolean; map: ReadonlyMap<string, string[]> },
+  gloss: GlossLayer,
 ): string | null {
-  if (!text || !text.trim() || !gloss.enabled || gloss.map.size === 0) return null;
-  const glossed = attachGlosses(buildExamples(text, opts, direction, overrides), splitLines(text, direction), gloss.map);
-  return hasAnyGloss(glossed) ? formatGlossedOutput(glossed, 'gloss', { numbered }) : null;
+  if (!text || !text.trim()) return null;
+  const glossed = buildGlossedExamples(text, opts, direction, overrides, gloss);
+  return glossed && formatGlossedOutput(glossed, 'gloss', { numbered });
 }
 
-// 형식별 출력 텍스트 생성
-// gloss: 글로스 3행 (Stage 5 기능 2). enabled=출력 게이트, map은 줄 텍스트(trim) 키 (§2.2)
+// 형식별 출력 텍스트 생성. numbered = 첫 예문의 번호, 0이면 번호 없음
 export function buildFormattedOutput(
   text: string,
   opts: ConvertOpts,
   format: OutputFormat,
-  numbered: boolean,
+  numbered: number,
   direction: Direction,
   overrides: ReadonlyMap<string, string>,
-  gloss: { enabled: boolean; map: ReadonlyMap<string, string[]> },
+  gloss: GlossLayer,
 ): string {
   if (!text || !text.trim()) return '';
   const src = normalizeInput(text, direction);
-  // 글로스 분기 (§2.4) — off·빈 글로스면 아래 기존 경로가 그대로 실행됨 (바이트 동일)
-  if (gloss.enabled && gloss.map.size > 0) {
-    const examples = buildExamples(src, opts, direction, overrides);
-    const glossed = attachGlosses(examples, splitLines(src, direction), gloss.map);
-    if (hasAnyGloss(glossed)) return formatGlossedOutput(glossed, format, { numbered });
-  }
+  // 글로스 분기 (§2.4) — off·빈 글로스와 번역이면 아래 기존 경로가 그대로 실행됨 (바이트 동일)
+  const glossed = buildGlossedExamples(src, opts, direction, overrides, gloss);
+  if (glossed) return formatGlossedOutput(glossed, format, { numbered });
   if (format === 'plain' || !format) {
     const body = convertPlainText(src, opts, direction, overrides);
-    return numbered ? numberLines(body) : body;
+    return numbered ? numberLines(body, numbered) : body;
   }
   const examples = buildExamples(src, opts, direction, overrides);
   switch (format) {

@@ -1,6 +1,6 @@
 // 대량 입력의 Worker 경로와 동기 경로의 결과 일치 (src/lib/convert.worker.ts) (2026-12-12)
 // 3만 자를 넘는 입력은 useConvertedOutput이 Worker로 보낸다. 메시지로 복제된 값(Map → 항목 배열, 사용자 사전)을 Worker가
-// 되살려 같은 결과를 내는지 — 형식·방향·번호·구분자·양순음·하이픈 표시·글로스·사용자 사전·예전 공유 URL의 선택.
+// 되살려 같은 결과를 내는지 — 형식·방향·번호·구분자·양순음·하이픈 표시·글로스·번역·사용자 사전·예전 공유 URL의 선택.
 // 빈도 데이터는 첫 Yale→한글 요청에 실어 보낸다 (여기서는 동기 경로와 같은 엔진 모듈에 들어간다)
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ async function viaWorker(p) {
     numbered: p.numbered,
     direction: p.direction,
     overrides: [...p.overrides],
-    gloss: { enabled: p.glossEnabled, entries: [...p.glosses] },
+    gloss: { enabled: p.glossEnabled, entries: [...p.glosses], translations: [...p.translations] },
     freq: p.freq ?? null,
   };
   await globalThis.self.onmessage({ data: structuredClone(msg) });
@@ -38,6 +38,7 @@ const viaSync = (p) =>
   buildFormattedOutput(p.text, p.opts, p.format, p.numbered, p.direction, p.overrides, {
     enabled: p.glossEnabled,
     map: p.glosses,
+    translations: p.translations,
   });
 
 const base = {
@@ -46,6 +47,7 @@ const base = {
   overrides: new Map(),
   glossEnabled: false,
   glosses: new Map(),
+  translations: new Map(),
 };
 
 describe('Worker 경로 = 동기 경로', () => {
@@ -84,6 +86,12 @@ describe('Worker 경로 = 동기 경로', () => {
     },
   ]);
 
+  cases.push(['h2y plain 번호 12부터', { text: H2Y, direction: 'h2y', format: 'plain', numbered: 12 }]);
+  cases.push([
+    'y2h 번역만',
+    { text: Y2H, direction: 'y2h', format: 'plain', glossEnabled: true, translations: new Map([['Mali-nun hankwuk-e-lul kongpu-ha-n-ta', 'Mary studies Korean.']]) },
+  ]);
+
   for (const [name, p] of cases) {
     test(name, async () => {
       const params = { ...base, ...p };
@@ -96,6 +104,12 @@ describe('Worker 경로 = 동기 경로', () => {
   test('사용자 사전이 실제로 적용된 결과', async () => {
     const out = await viaWorker({ ...base, text: 'Mali-nun aphu-n', direction: 'y2h', format: 'plain', opts: { ...base.opts, dict } });
     assert.equal(out, '마리는 아픈');
+  });
+
+  test('번역이 실제로 들어간 결과', async () => {
+    const translations = new Map([['영희가 왔다', 'Yeonghui came.']]);
+    const out = await viaWorker({ ...base, text: '영희가 왔다', direction: 'h2y', format: 'plain', glossEnabled: true, translations });
+    assert.equal(out, '영희가 왔다\nyenghuyka wassta\n‘Yeonghui came.’');
   });
 
   test('줄머리의 번호가 실제로 그대로 남은 결과', async () => {

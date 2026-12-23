@@ -27,10 +27,16 @@ describe('decodeShareState', () => {
 });
 
 describe('sanitizeShareState', () => {
-  test('override는 문자열 값만, 글로스는 배열만', () => {
-    const s = sanitizeShareState({ o: { a: '가', b: 3 }, g: { line: ['x', 1, null], bad: 'x' } });
+  test('override와 번역은 문자열 값만, 글로스는 배열만', () => {
+    const s = sanitizeShareState({ o: { a: '가', b: 3 }, g: { line: ['x', 1, null], bad: 'x' }, t: { line: 'T', bad: ['x'] } });
     assert.deepEqual(s.o, { a: '가' });
     assert.deepEqual(s.g, { line: ['x', '1', ''] });
+    assert.deepEqual(s.t, { line: 'T' });
+  });
+
+  test('시작 번호는 1 이상의 정수만', () => {
+    assert.equal(sanitizeShareState({ ns: 12 }).ns, 12);
+    for (const ns of [0, -3, 1.5, '12', null, Infinity, [12]]) assert.ok(!('ns' in sanitizeShareState({ ns })), String(ns));
   });
 
   test('선택 키 h·ge는 참일 때만', () => {

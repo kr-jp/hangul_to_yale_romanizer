@@ -23,15 +23,16 @@ declare module '*/converter/y2h.js' {
 
 declare module '*/converter/format.js' {
   import type { Example, OutputFormat } from '../lib/types';
-  export function formatPlain(examples: Example[], o?: { numbered?: boolean }): string;
-  export function formatLeipzigTSV(examples: Example[], o?: { numbered?: boolean }): string;
+  // numbered = 첫 예문의 번호, 0이면 번호 없음
+  export function formatPlain(examples: Example[], o?: { numbered?: number }): string;
+  export function formatLeipzigTSV(examples: Example[], o?: { numbered?: number }): string;
   export function formatLatex(examples: Example[]): string;
-  export function formatMarkdown(examples: Example[], o?: { numbered?: boolean }): string;
+  export function formatMarkdown(examples: Example[], o?: { numbered?: number }): string;
   export function formatSingleExample(
     tokens: string[],
     romas: string[],
     format: OutputFormat,
-    o?: { numbered?: boolean; exampleIndex?: number },
+    o?: { numbered?: number; exampleIndex?: number },
   ): string;
 }
 

@@ -9,10 +9,10 @@ export interface ConvertRequest {
   text: string;
   opts: ConvertOpts;
   format: OutputFormat;
-  numbered: boolean;
+  numbered: number;
   direction: Direction;
   overrides: [string, string][];
-  gloss: { enabled: boolean; entries: [string, string[]][] };
+  gloss: { enabled: boolean; entries: [string, string[]][]; translations: [string, string][] };
   // 메인 스레드가 내려받은 빈도 데이터. 이 Worker의 첫 Yale→한글 요청에만 싣는다 — 따로 내려받으면 실패도 따로 다뤄야 한다
   freq: FrequencyTables | null;
 }
@@ -48,6 +48,7 @@ scope.onmessage = (e) => {
   const output = buildFormattedOutput(r.text, opts, r.format, r.numbered, r.direction, new Map(r.overrides), {
     enabled: r.gloss.enabled,
     map: new Map(r.gloss.entries),
+    translations: new Map(r.gloss.translations),
   });
   scope.postMessage({ id: r.id, output });
 };

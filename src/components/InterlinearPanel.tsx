@@ -1,5 +1,5 @@
 // 인터리니어 패널 (설계 문서 §4.4)
-// 머리 줄(섹션 제목 = 표시 스위치의 라벨, 글로스 편집 스위치)은 늘 그린다 — 꺼도 다시 켤 스위치가 여기 있다.
+// 머리 줄(섹션 제목 = 표시 스위치의 라벨, 글로스·번역 편집 스위치)은 늘 그린다 — 꺼도 다시 켤 스위치가 여기 있다.
 // 켜져 있으면 입력이 비어도 머리 줄 + 힌트를 표시한다.
 // 줄(splitLines)당 InterlinearBlock 1개 — y2h는 토큰별 후보 5개(사용자 사전 반영) + 예전 공유 URL의 override.
 // 대량 입력(파일 드롭 등)은 앞쪽 일부만 그린다 — 수천 개의 행이 타이핑마다 다시 그려져 입력이 멈추던 문제
@@ -20,14 +20,16 @@ export interface InterlinearPanelProps {
   lines: string[];
   opts: ConvertOpts;
   format: OutputFormat;
-  numbered: boolean;
+  numbered: number; // 첫 예문의 번호, 0이면 번호 없음
   wordOverrides: ReadonlyMap<string, string>;
   // 글로스 (Stage 5 §2.4). glosses key = 줄 텍스트(trim) — Block에는 패딩 완료본·커링 콜백 전달
   glossEnabled: boolean;
   glosses: ReadonlyMap<string, string[]>;
+  translations: ReadonlyMap<string, string>; // 키는 글로스와 같다
   tabCopy: boolean; // タブ区切り — 행 복사의 탭 치환 여부 (Block에 전달)
   onCopied?(): void; // 행 복사 시 호출 (히스토리 확정용)
   onGlossChange(lineKey: string, tokenIndex: number, value: string): void;
+  onTranslationChange(lineKey: string, value: string): void;
   // 머리 줄의 스위치 (참조 고정 — memo가 깨지지 않게)
   onOptionChange(patch: Partial<{ interlinear: boolean; glossEnabled: boolean }>): void;
   editor: WordEditor | null; // y2h 어절의 후보 선택·직접 입력 (참조 고정 — h2y는 null)
@@ -46,9 +48,11 @@ function InterlinearPanel({
   wordOverrides,
   glossEnabled,
   glosses,
+  translations,
   tabCopy,
   onCopied,
   onGlossChange,
+  onTranslationChange,
   onOptionChange,
   editor,
 }: InterlinearPanelProps) {
@@ -95,7 +99,7 @@ function InterlinearPanel({
             onCheckedChange={(v) => onOptionChange({ interlinear: v })}
           />
         </div>
-        {/* 글로스 편집 스위치 — 양방향 표시, interlinear와 독립 (Stage 5 §2.1) */}
+        {/* 글로스·번역 편집 스위치 — 양방향 표시, interlinear와 독립 (Stage 5 §2.1) */}
         <div className="ml-auto flex items-center gap-2">
           <Switch
             id="optGloss"
@@ -131,9 +135,11 @@ function InterlinearPanel({
               numbered={numbered}
               glossEnabled={glossEnabled}
               gloss={b.gloss}
+              translation={translations.get(b.line) ?? ''}
               tabCopy={tabCopy}
               onCopied={onCopied}
               onGlossChange={(tokenIndex, value) => onGlossChange(b.line, tokenIndex, value)}
+              onTranslationChange={(value) => onTranslationChange(b.line, value)}
               editor={editor}
             />
           ))}
