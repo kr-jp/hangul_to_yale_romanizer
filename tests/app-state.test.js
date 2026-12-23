@@ -138,6 +138,16 @@ describe('공유 링크와 초안의 순서', () => {
     drafted();
     assert.equal(open('#s=%%%').input, '이 탭의 글');
   });
+
+  test('링크의 설정은 그 탭에만 — 새로고침해도 그대로이고 새 탭은 저장된 설정으로 연다', () => {
+    const settings = ({ direction, format, keepHyphens }) => ({ direction, format, keepHyphens });
+    const linked = open(link({ d: 'y2h', i: 'mek-ta', f: 'latex', h: true }));
+    assert.deepEqual(settings(linked), { direction: 'y2h', format: 'latex', keepHyphens: true });
+    assert.deepEqual(settings(reload(linked)), settings(linked));
+    assert.equal(local.data.size, 0);
+    session.data.clear(); // 새 탭
+    assert.deepEqual(settings(open()), { direction: 'h2y', format: 'plain', keepHyphens: false });
+  });
 });
 
 describe('양순음 뒤의 u — 표기(h2y)는 고른 쪽을 기억하고 읽기(y2h)는 늘 ON에서 시작한다', () => {
