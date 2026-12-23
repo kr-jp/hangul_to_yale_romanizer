@@ -144,6 +144,15 @@ describe('번역 줄은 나누지 않는다 (Plain + タブ区切り)', () => {
     );
   });
 
+  test('시작 번호 — 복사 버튼과 예문 행 복사가 같은 번호를 쓴다', () => {
+    const second = '영희가 왔다';
+    const all = mainCopy(`${LINE}\n${second}`, new Map(), { translations: new Map([[second, 'T']]), numbered: 12 });
+    assert.equal(all.split('\n\n')[1], '(13)\t영희가\t왔다\n\tyenghuyka\twassta\n\t‘T’');
+    assert.equal(rowCopy(undefined, { numbered: 12, translation: T }).split('\n')[0], '(14)\t철수가\t밥을\t먹었다');
+    assert.match(rowCopy(undefined, { numbered: 12, translation: T, format: 'markdown' }), /^\(14\)\n\|/);
+    assert.match(rowCopy(undefined, { numbered: 12, format: 'markdown' }), /^\(14\)\n\|/);
+  });
+
   test('편집을 끄거나 번역이 공백뿐이면 예전과 같다', () => {
     const plain = mainCopy(LINE, new Map(), { numbered: true });
     assert.equal(mainCopy(LINE, new Map(), { numbered: true, translations, enabled: false }), plain);

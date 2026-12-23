@@ -65,7 +65,7 @@ export function exampleClipboardText(
     exampleIndex,
     tabCopy,
     translation,
-  }: { numbered: boolean; exampleIndex: number; tabCopy: boolean; translation?: string },
+  }: { numbered: number; exampleIndex: number; tabCopy: boolean; translation?: string },
 ): string {
   const o = { numbered, exampleIndex, translation };
   const glossed = hasAnnotations([{ tokens, romas, gloss, translation }]);

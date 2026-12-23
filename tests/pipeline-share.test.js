@@ -61,8 +61,9 @@ test('collectShareTranslations — 지금 입력에 있는 줄의, 내용이 있
   assert.deepEqual(collectShareTranslations(lines, new Map()), {});
 });
 
-test('백업 — 번역은 글로스 다음에', () => {
-  const backup = buildBackup({ opts: {}, wordOverrides: new Map(), glosses: { 가: ['a'] }, translations: { 가: 'A' } });
+test('백업 — 번역은 글로스 다음에, 시작 번호는 옵션 끝에', () => {
+  const backup = buildBackup({ opts: {}, numberStart: 12, wordOverrides: new Map(), glosses: { 가: ['a'] }, translations: { 가: 'A' } });
+  assert.deepEqual(Object.entries(backup.options).at(-1), ['exampleNumberStart', 12]);
   const keys = Object.keys(backup);
   assert.equal(keys.indexOf('translations'), keys.indexOf('glosses') + 1);
   assert.deepEqual(backup.translations, { 가: 'A' });

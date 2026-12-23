@@ -9,7 +9,7 @@ export interface ConvertRequest {
   text: string;
   opts: ConvertOpts;
   format: OutputFormat;
-  numbered: boolean;
+  numbered: number;
   direction: Direction;
   overrides: [string, string][];
   gloss: { enabled: boolean; entries: [string, string[]][]; translations: [string, string][] };

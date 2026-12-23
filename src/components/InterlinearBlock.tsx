@@ -21,7 +21,7 @@ export interface InterlinearBlockProps {
   candidatesByWord: YaleCandidate[][] | null; // h2y는 null
   wordOverrides: ReadonlyMap<string, string>;
   format: OutputFormat;
-  numbered: boolean;
+  numbered: number; // 첫 예문의 번호, 0이면 번호 없음. 이 예문의 번호는 여기에 index를 더한 것
   glossEnabled: boolean;
   gloss: string[]; // 토큰 수로 패딩 완료본 (Panel이 부착·패딩 — gloss-format은 길이 방어 안 함)
   translation: string;

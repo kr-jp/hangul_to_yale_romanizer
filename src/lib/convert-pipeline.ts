@@ -71,11 +71,11 @@ function convertPlainText(
 }
 
 // 예문 번호: 내용이 있는 줄에만 (n)을 붙이고 빈 줄은 그대로 둔다
-function numberLines(text: string): string {
-  let n = 0;
+function numberLines(text: string, first: number): string {
+  let n = first;
   return text
     .split(/\r?\n/)
-    .map((line) => (line.trim() ? `(${++n}) ${line.trim()}` : ''))
+    .map((line) => (line.trim() ? `(${n++}) ${line.trim()}` : ''))
     .join('\n');
 }
 
@@ -133,7 +133,7 @@ function buildGlossedExamples(
 export function buildGlossTable(
   text: string,
   opts: ConvertOpts,
-  numbered: boolean,
+  numbered: number,
   direction: Direction,
   overrides: ReadonlyMap<string, string>,
   gloss: GlossLayer,
@@ -143,12 +143,12 @@ export function buildGlossTable(
   return glossed && formatGlossedOutput(glossed, 'gloss', { numbered });
 }
 
-// 형식별 출력 텍스트 생성
+// 형식별 출력 텍스트 생성. numbered = 첫 예문의 번호, 0이면 번호 없음
 export function buildFormattedOutput(
   text: string,
   opts: ConvertOpts,
   format: OutputFormat,
-  numbered: boolean,
+  numbered: number,
   direction: Direction,
   overrides: ReadonlyMap<string, string>,
   gloss: GlossLayer,
@@ -160,7 +160,7 @@ export function buildFormattedOutput(
   if (glossed) return formatGlossedOutput(glossed, format, { numbered });
   if (format === 'plain' || !format) {
     const body = convertPlainText(src, opts, direction, overrides);
-    return numbered ? numberLines(body) : body;
+    return numbered ? numberLines(body, numbered) : body;
   }
   const examples = buildExamples(src, opts, direction, overrides);
   switch (format) {

@@ -34,6 +34,11 @@ describe('sanitizeShareState', () => {
     assert.deepEqual(s.t, { line: 'T' });
   });
 
+  test('시작 번호는 1 이상의 정수만', () => {
+    assert.equal(sanitizeShareState({ ns: 12 }).ns, 12);
+    for (const ns of [0, -3, 1.5, '12', null, Infinity, [12]]) assert.ok(!('ns' in sanitizeShareState({ ns })), String(ns));
+  });
+
   test('선택 키 h·ge는 참일 때만', () => {
     assert.equal(sanitizeShareState({ h: 1, ge: true }).h, true);
     assert.equal('h' in sanitizeShareState({}), false);

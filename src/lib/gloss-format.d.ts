@@ -24,7 +24,7 @@ export function quoteTranslation(text: string): string;
 export function formatGlossedOutput(
   examples: GlossedExample[],
   format: OutputFormat,
-  o?: { numbered?: boolean },
+  o?: { numbered?: number },
 ): string;
 
 export function formatSingleGlossedExample(
@@ -32,5 +32,5 @@ export function formatSingleGlossedExample(
   romas: string[],
   gloss: string[] | undefined,
   format: OutputFormat,
-  o?: { numbered?: boolean; exampleIndex?: number; translation?: string },
+  o?: { numbered?: number; exampleIndex?: number; translation?: string },
 ): string;

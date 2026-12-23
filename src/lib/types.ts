@@ -95,7 +95,7 @@ export interface YaleCandidate {
 }
 
 // 공유 URL(#s=, 예전 링크는 ?s=)의 JSON shape — 키명 1글자 그대로 유지 (§3)
-// ge/g/t는 나중에 더한 선택 키 — 부재 시 off/빈 Map (기존 URL 완전 호환)
+// ge/g/t/ns는 나중에 더한 선택 키 — 부재 시 off/빈 Map/1 (기존 URL 완전 호환)
 export interface ShareState {
   d: Direction;
   i: string;
@@ -105,6 +105,7 @@ export interface ShareState {
   il: boolean;
   f: OutputFormat;
   n: boolean;
+  ns?: number; // numberStart (첫 예문의 번호). 1이면 생략
   o?: Record<string, string>;
   ge?: boolean; // glossEnabled. false면 생략
   g?: Record<string, string[]>; // 글로스 (줄 텍스트 → 셀 배열). 비면 생략

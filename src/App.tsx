@@ -6,6 +6,7 @@ import DirectionToggle from './components/DirectionToggle';
 import IOPanels from './components/IOPanels';
 import ConvertOptions from './components/ConvertOptions';
 import InputRulesPopover from './components/InputRulesPopover';
+import NumberStart from './components/NumberStart';
 import ActionBar from './components/ActionBar';
 import Footer from './components/Footer';
 import InterlinearPanel from './components/InterlinearPanel';
@@ -143,13 +144,15 @@ export default function App() {
     [state.sepEnabled, state.sepChar, state.labial, state.keepHyphens, dict, labels],
   );
 
+  const numbered = state.numbered ? state.numberStart : 0; // 첫 예문의 번호, 0이면 번호 없음
+
   // 출력은 파생값. 대량 입력은 Worker에서 계산하고 그동안 pending (useConvertedOutput)
   const { output, pending: computing } = useConvertedOutput(
     {
       text: state.input,
       opts,
       format: state.format,
-      numbered: state.numbered,
+      numbered,
       direction: state.direction,
       overrides: state.wordOverrides,
       // 글로스·번역 — enabled가 출력 게이트. 꺼져 있거나 둘 다 비면 2행 출력과 바이트까지 같다
@@ -222,7 +225,7 @@ export default function App() {
 
   // 글로스·번역 블록의 표(TSV) — Plain + タブ区切り 복사에서 공백 치환 대신 쓴다 (복사 버튼·출력 전체 선택)
   const glossTable = () =>
-    buildGlossTable(state.input, opts, state.numbered, state.direction, state.wordOverrides, {
+    buildGlossTable(state.input, opts, numbered, state.direction, state.wordOverrides, {
       enabled: state.glossEnabled,
       map: state.glosses,
       translations: state.translations,
@@ -284,6 +287,7 @@ export default function App() {
       interlinear: state.interlinear,
       format: state.format,
       numbered: state.numbered,
+      numberStart: state.numberStart,
       glossEnabled: state.glossEnabled,
       keepHyphens: state.keepHyphens,
       input: state.input,
@@ -448,6 +452,12 @@ export default function App() {
             translationRows={translationRows}
             onCopied={commitHistory}
             inputAction={state.direction === 'y2h' ? <InputRulesPopover /> : null}
+            // LaTeX은 gb4e가 문서 안에서 번호를 매기므로 쓰이지 않는다
+            outputAction={
+              state.numbered && state.format !== 'latex' ? (
+                <NumberStart value={state.numberStart} onChange={(n) => setOption({ numberStart: n })} />
+              ) : null
+            }
           />
           <ActionBar
             format={state.format}
@@ -467,7 +477,7 @@ export default function App() {
           lines={ready ? shown.lines : NO_LINES}
           opts={opts}
           format={state.format}
-          numbered={state.numbered}
+          numbered={numbered}
           wordOverrides={state.wordOverrides}
           glossEnabled={state.glossEnabled}
           glosses={shown.glosses}

@@ -86,6 +86,7 @@ describe('Worker 경로 = 동기 경로', () => {
     },
   ]);
 
+  cases.push(['h2y plain 번호 12부터', { text: H2Y, direction: 'h2y', format: 'plain', numbered: 12 }]);
   cases.push([
     'y2h 번역만',
     { text: Y2H, direction: 'y2h', format: 'plain', glossEnabled: true, translations: new Map([['Mali-nun hankwuk-e-lul kongpu-ha-n-ta', 'Mary studies Korean.']]) },

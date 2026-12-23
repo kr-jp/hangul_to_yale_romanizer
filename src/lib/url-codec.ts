@@ -53,6 +53,7 @@ export function sanitizeShareState(raw: unknown): ShareState | null {
     f: r.f as ShareState['f'],
     n: !!r.n,
   };
+  if (Number.isSafeInteger(r.ns) && Number(r.ns) > 0) out.ns = Number(r.ns);
   if (isRecord(r.o)) {
     out.o = Object.fromEntries(Object.entries(r.o).filter(([, v]) => typeof v === 'string')) as Record<string, string>;
   }

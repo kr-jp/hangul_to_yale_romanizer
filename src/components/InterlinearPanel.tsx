@@ -20,7 +20,7 @@ export interface InterlinearPanelProps {
   lines: string[];
   opts: ConvertOpts;
   format: OutputFormat;
-  numbered: boolean;
+  numbered: number; // 첫 예문의 번호, 0이면 번호 없음
   wordOverrides: ReadonlyMap<string, string>;
   // 글로스 (Stage 5 §2.4). glosses key = 줄 텍스트(trim) — Block에는 패딩 완료본·커링 콜백 전달
   glossEnabled: boolean;

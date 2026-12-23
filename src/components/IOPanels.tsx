@@ -41,6 +41,7 @@ interface IOPanelsProps {
   translationRows(): ReadonlySet<string>; // 출력에서 번역인 줄 — 일부만 골랐을 때 탭으로 나누지 않는다
   onCopied?(): void; // 자동복사 시 호출 (히스토리 확정용)
   inputAction?: ReactNode; // 입력 라벨 줄 오른쪽 끝의 도움말 버튼 (y2h의 입력 규칙)
+  outputAction?: ReactNode; // 출력 라벨 줄 오른쪽 끝 (예문의 시작 번호)
 }
 
 // keyup 자동복사 트리거: Shift 동반 / Arrow* / Cmd·Ctrl+A (원본 dom.js와 동일)
@@ -63,6 +64,7 @@ export default function IOPanels({
   translationRows,
   onCopied,
   inputAction,
+  outputAction,
 }: IOPanelsProps) {
   const { t } = useI18n();
   // 원본과 동일하게 입력/출력 공용 타이머 1개 (10ms 디바운스)
@@ -188,12 +190,15 @@ export default function IOPanels({
             <Label htmlFor="output" className={PANE_LABEL}>
               {t(isY2H ? 'labelOutputY2H' : 'labelOutput')}
             </Label>
-            {/* 라벨 밖 — 줄 높이(20px)보다 작은 글자라 나타나도 아래 칸이 밀리지 않는다. 출력 칸의 설명으로 이어 둔다 */}
-            {pending && (
-              <span id="output-status" className="ml-auto text-xs text-muted-foreground">
-                {t('converting')}
-              </span>
-            )}
+            <div className="relative -my-0.5 ml-auto flex items-center gap-3">
+              {/* 라벨 밖 — 줄 높이(20px)보다 작은 글자라 나타나도 아래 칸이 밀리지 않는다. 출력 칸의 설명으로 이어 둔다 */}
+              {pending && (
+                <span id="output-status" className="text-xs text-muted-foreground">
+                  {t('converting')}
+                </span>
+              )}
+              {outputAction}
+            </div>
           </div>
           {dataFailed && (
             <div role="alert" className="flex min-h-0 flex-col items-start gap-2 overflow-y-auto px-3 pb-3 pt-1">

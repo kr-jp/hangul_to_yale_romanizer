@@ -59,7 +59,7 @@ describe('초안 — 새로고침해도 하던 작업이 이어진다', () => {
       { type: 'CHANGE_SESSION_DICT', change: { add: [{ scope: 'segment', key: 'mali', value: '마리' }] } },
       {
         type: 'SET_OPTION',
-        patch: { labial: false, sepEnabled: false, sepChar: '··', glossEnabled: true, keepHyphens: true, interlinear: false, numbered: true },
+        patch: { labial: false, sepEnabled: false, sepChar: '··', glossEnabled: true, keepHyphens: true, interlinear: false, numbered: true, numberStart: 12 },
       },
       { type: 'SET_FORMAT', value: 'latex' },
     );
@@ -221,7 +221,7 @@ describe('공유 형식', () => {
       { type: 'SET_INPUT', value: 'Mali-nun ki-ka', caret: 14 },
       gloss('Mali-nun ki-ka', 1, 'height-NOM'),
       translation('Mali-nun ki-ka', 'Mary is ‘tall’'),
-      { type: 'SET_OPTION', patch: { glossEnabled: true, keepHyphens: true } },
+      { type: 'SET_OPTION', patch: { glossEnabled: true, keepHyphens: true, numbered: true, numberStart: 12 } },
     );
     const share = toShareState(state, {
       sep: '',

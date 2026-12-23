@@ -33,6 +33,7 @@ export interface BackupArgs {
   interlinear: boolean;
   format: OutputFormat;
   numbered: boolean;
+  numberStart: number;
   glossEnabled: boolean;
   keepHyphens: boolean;
   input: string;
@@ -47,7 +48,7 @@ export interface BackupArgs {
 
 // 백업 JSON 객체 생성 — 키 순서는 §4.6 사양 그대로 (JSON.stringify가 삽입 순서를 보존)
 // Stage 5: glossEnabled/glosses는 additive — 기존 키 순서 불변, version 1 유지 (§2.5)
-// 2026-10: keepHyphens·userDictionary도 additive (options 끝, glosses 뒤에 추가). 2026-12: translations도
+// 2026-10: keepHyphens·userDictionary도 additive (options 끝, glosses 뒤에 추가). 2026-12: exampleNumberStart·translations도
 export function buildBackup(args: BackupArgs) {
   return {
     version: 1,
@@ -63,6 +64,7 @@ export function buildBackup(args: BackupArgs) {
       exampleNumbering: args.numbered,
       glossEnabled: args.glossEnabled,
       keepHyphens: args.keepHyphens,
+      exampleNumberStart: args.numberStart,
     },
     input: args.input,
     output: args.output,

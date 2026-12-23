@@ -14,7 +14,7 @@ export interface OutputParams {
   text: string;
   opts: ConvertOpts;
   format: OutputFormat;
-  numbered: boolean;
+  numbered: number; // 첫 예문의 번호, 0이면 번호 없음
   direction: Direction;
   overrides: ReadonlyMap<string, string>;
   glossEnabled: boolean;

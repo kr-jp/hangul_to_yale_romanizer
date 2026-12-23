@@ -65,12 +65,11 @@ function latexTranslation(ex) {
 
 // gloss (TSV): 기존 2행 + 글로스가 있는 예문에만 글로스 행(빈 셀은 '' — 탭 구분자가 자리를 보존) + 번역 행.
 // 번역은 단어마다 나누지 않고 첫 칸에 통째로 둔다. 예문 사이 빈 줄 유지.
-// first = 첫 예문의 번호, 0이면 번호 없음 (아래 Markdown·Plain도 같다)
-function glossedTSV(examples, first) {
+function glossedTSV(examples, numbered) {
   const out = [];
   examples.forEach((ex, i) => {
-    const num = first ? `(${first + i})\t` : '';
-    const blank = first ? '\t' : '';
+    const num = numbered ? `(${numbered + i})\t` : '';
+    const blank = numbered ? '\t' : '';
     out.push(num + ex.tokens.join('\t'));
     out.push(blank + ex.romas.join('\t'));
     if (exampleHasGloss(ex)) out.push(blank + ex.gloss.join('\t'));
@@ -108,10 +107,10 @@ function glossedLatex(examples) {
 
 // Markdown: 글로스 예문의 표에만 4행째 글로스 행 (빈 셀 '' → '|  |', 파이프가 자리 보존).
 // 번역은 표 아래의 글로 — 빈 줄로 떼어 놓지 않으면 표의 행이 된다
-function glossedMarkdown(examples, first) {
+function glossedMarkdown(examples, numbered) {
   const out = [];
   examples.forEach((ex, i) => {
-    if (first) out.push(`(${first + i})`);
+    if (numbered) out.push(`(${numbered + i})`);
     out.push('| ' + ex.tokens.map(escapeMarkdownCell).join(' | ') + ' |');
     out.push('|' + ex.tokens.map(() => '---').join('|') + '|');
     out.push('| ' + ex.romas.map(escapeMarkdownCell).join(' | ') + ' |');
@@ -125,10 +124,10 @@ function glossedMarkdown(examples, first) {
 // Plain: 예문마다 한 블록 ((num )원문 / 로마자 / 글로스 / 번역 — 글로스와 번역은 있는 것만), 블록 사이 빈 줄 1개.
 // 번호는 블록 첫 행(원문 행) 선두 — 가운데 행에 붙으면 블록에서 어색하다.
 // 글로스 없는 예문도 같은 블록 구조로 통일. plain은 비정렬 형식 — 빈 셀은 이중 공백.
-function glossedPlain(examples, first) {
+function glossedPlain(examples, numbered) {
   const out = [];
   examples.forEach((ex, i) => {
-    const num = first ? `(${first + i}) ` : '';
+    const num = numbered ? `(${numbered + i}) ` : '';
     out.push(num + ex.tokens.join(' '));
     out.push(ex.romas.join(' '));
     if (exampleHasGloss(ex)) out.push(ex.gloss.join(' '));
@@ -138,15 +137,14 @@ function glossedPlain(examples, first) {
   return out.join('\n');
 }
 
-// 전체 출력. 글로스도 번역도 하나 없으면 formatOutput에 위임 ★바이트 동일
-export function formatGlossedOutput(examples, format, { numbered = false } = {}) {
+// 전체 출력. 글로스도 번역도 하나 없으면 formatOutput에 위임 ★바이트 동일. numbered의 뜻은 format.js와 같다
+export function formatGlossedOutput(examples, format, { numbered = 0 } = {}) {
   if (!hasAnnotations(examples)) return formatOutput(examples, format, { numbered });
-  const first = numbered ? 1 : 0;
   switch (format) {
-    case 'gloss': return glossedTSV(examples, first);
+    case 'gloss': return glossedTSV(examples, numbered);
     case 'latex': return glossedLatex(examples);
-    case 'markdown': return glossedMarkdown(examples, first);
-    default: return glossedPlain(examples, first);
+    case 'markdown': return glossedMarkdown(examples, numbered);
+    default: return glossedPlain(examples, numbered);
   }
 }
 
@@ -156,14 +154,9 @@ export function formatSingleGlossedExample(
   romas,
   gloss,
   format,
-  { numbered = false, exampleIndex = 0, translation = '' } = {},
+  { numbered = 0, exampleIndex = 0, translation = '' } = {},
 ) {
   const examples = [{ tokens, romas, gloss, translation }];
   if (!hasAnnotations(examples)) return formatSingleExample(tokens, romas, format, { numbered, exampleIndex });
-  switch (format) {
-    case 'latex': return glossedLatex(examples);
-    case 'markdown': return glossedMarkdown(examples, numbered ? 1 : 0);
-    case 'gloss': return glossedTSV(examples, numbered ? exampleIndex + 1 : 0);
-    default: return glossedPlain(examples, numbered ? exampleIndex + 1 : 0);
-  }
+  return formatGlossedOutput(examples, format, { numbered: numbered && numbered + exampleIndex });
 }

@@ -32,6 +32,7 @@ export interface AppState {
   sepChar: string; // raw 문자열 — 사용 시 .slice(0,1)
   interlinear: boolean;
   numbered: boolean;
+  numberStart: number; // 첫 예문의 번호 — 논문의 예문 번호를 이어서 붙일 때
   format: OutputFormat;
   tabCopy: boolean; // タブ区切り — 복사할 때 공백을 탭으로 (기본 ON). 취향 설정이라 공유 URL에는 넣지 않는다
   keepHyphens: boolean; // y2h 형태소 경계 '-'를 한글 출력에 남김 (기본 OFF)
@@ -53,7 +54,15 @@ const NOTHING_DETACHED = { detachedGlosses: [], detachedTranslations: [] };
 export type OptionPatch = Partial<
   Pick<
     AppState,
-    'labial' | 'interlinear' | 'numbered' | 'sepEnabled' | 'sepChar' | 'glossEnabled' | 'tabCopy' | 'keepHyphens'
+    | 'labial'
+    | 'interlinear'
+    | 'numbered'
+    | 'numberStart'
+    | 'sepEnabled'
+    | 'sepChar'
+    | 'glossEnabled'
+    | 'tabCopy'
+    | 'keepHyphens'
   >
 >;
 
@@ -182,6 +191,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         sepEnabled: !!s.se,
         interlinear: !!s.il,
         numbered: !!s.n,
+        numberStart: s.ns ?? 1,
         format: isValidFormat(s.f) ? s.f : state.format,
         tabCopy: state.tabCopy, // 공유 대상 아님 — 방문자 설정 유지
         keepHyphens: !!s.h,
@@ -211,6 +221,7 @@ export function toShareState(
     f: state.format,
     n: state.numbered,
   };
+  if (state.numberStart !== 1) share.ns = state.numberStart;
   if (state.wordOverrides.size > 0) share.o = Object.fromEntries(state.wordOverrides);
   if (state.glossEnabled) share.ge = true;
   if (Object.keys(part.glosses).length > 0) share.g = part.glosses;
@@ -266,6 +277,7 @@ export function initAppState(link: { search: string; hash: string; linkApplied: 
     sepChar: '',
     interlinear: true,
     numbered: false,
+    numberStart: 1,
     format: readFormat(),
     tabCopy: readTabCopy(),
     keepHyphens: readKeepHyphens(),
