@@ -106,6 +106,22 @@ describe('고친 결과 → 사전 규칙 (빈도 데이터 주입)', () => {
     }
   });
 
+  test('줄머리의 번호로 보고 그대로 둔 글자도 고치고 되돌릴 수 있다', () => {
+    const labels = new Set(['a.', '(i)']);
+    for (const [token, text, value, fixed] of [['a.', 'a', '아', '아.'], ['(i)', 'i', '이', '(이)']]) {
+      const before = opts(null, { labels });
+      assert.equal(parseYaleWordCandidates(token, before)[0].hangul, token);
+      assert.equal(describeToken(token, before).prefill, text);
+      const p = planCorrection(token, value, before);
+      assert.equal(p.defaultScope, 'whole');
+      const after = opts(applyChange(EMPTY_DICT, p.whole), { labels });
+      assert.equal(parseYaleWordCandidates(token, after)[0].hangul, fixed);
+      const back = planCorrection(token, text, after);
+      assert.equal(back.kind, 'revert');
+      assert.deepEqual(applyChange(after.dict, back.revert), EMPTY_DICT);
+    }
+  });
+
   test('토큰의 구두점·앞뒤 하이픈까지 입력해도 떼어 낸다', () => {
     assert.deepEqual(learnCorrection('kulemulo,', '그러므로,', opts()), segment('kulemulo', '그러므로'));
     assert.deepEqual(learnCorrection('-ko', '-구', opts()), whole('ko', '구'));

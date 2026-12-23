@@ -135,14 +135,24 @@ function isNumberLabel(text, start, end) {
   return LABEL_LETTERS.test(text.slice(start, end)) && LABEL_START.test(text.slice(Math.max(0, start - 40), start));
 }
 
-// run(text[start, end))의 앞뒤 맥락 — 바로 닿은 문자, 그것이 낱말에 붙은 괄호인지, 번호의 글자인지
-function contextAt(text, start, end) {
+// run이 줄머리의 번호로 본 표기(labels: 'a.', '(i)', 'A：' — lib/example-labels.ts)의 글자인가. text는 토큰 하나.
+// 번호 뒤에 구두점이나 본문이 바로 이어지기도 한다 — (i), (ii). a．Chelswu-ka
+function isListedLabel(text, start, end, labels) {
+  const from = Math.max(0, start - 1); // 여는 괄호
+  const close = scanWhile(text, end, 1, /['′’]/); // 닫는 괄호·쌍점·전각 마침표 (반각 '.'은 run에 들어 있다)
+  return labels.has(text.slice(from, end)) || labels.has(text.slice(from, close + 1));
+}
+
+// run(text[start, end))의 앞뒤 맥락 — 바로 닿은 문자, 그것이 낱말에 붙은 괄호인지, 번호의 글자인지.
+// 낱말에 붙은 괄호의 글자는 번호가 아니다 — -(i)na → -(이)나
+function contextAt(text, start, end, labels) {
+  const attachedBefore = isAttachedParen(text, start - 1);
   return {
     before: text[start - 1],
     after: text[end],
-    attachedBefore: isAttachedParen(text, start - 1),
+    attachedBefore,
     attachedAfter: isAttachedParen(text, end),
-    label: isNumberLabel(text, start, end),
+    label: isNumberLabel(text, start, end) || (!!labels && !attachedBefore && isListedLabel(text, start, end, labels)),
   };
 }
 
@@ -186,12 +196,13 @@ export function yaleRunsIn(text) {
 }
 
 // Yale → 한글 메인 진입점. 줄/공백/구두점은 그대로 보존.
-// opts: { labial = true, keepHyphens = false, dict = null } — keepHyphens면 어절 내부 '-'(형태소 경계)를
-// 출력에 남긴다. dict는 사용자 사전 { segment: Map, whole: Map } (src/lib/user-dict.ts)
+// opts: { labial = true, keepHyphens = false, dict = null, labels = null } — keepHyphens면 어절 내부 '-'(형태소
+// 경계)를 출력에 남긴다. dict는 사용자 사전 { segment: Map, whole: Map } (src/lib/user-dict.ts).
+// labels는 줄머리의 번호로 본 표기의 집합 (src/lib/example-labels.ts) — 토큰별로 변환할 때만 쓴다
 export function reverseConvert(text, opts = {}) {
   if (!text || !text.trim()) return '';
   return text.replace(YALE_RUN, (run, offset) =>
-    parseYaleWord(run, opts, contextAt(text, offset, offset + run.length)));
+    parseYaleWord(run, opts, contextAt(text, offset, offset + run.length, opts.labels)));
 }
 
 // Yale run 1개 → 최선의 한글 1개 (rankRun의 1위). ctx = run 앞뒤의 맥락 (contextAt)
@@ -213,7 +224,7 @@ export function parseYaleWordCandidates(word, opts = {}, k = 5) {
   const m = runs[0];
   const prefix = word.slice(0, m.index);
   const suffix = word.slice(m.index + m[0].length);
-  const all = rankRun(m[0], opts, contextAt(word, m.index, m.index + m[0].length));
+  const all = rankRun(m[0], opts, contextAt(word, m.index, m.index + m[0].length, opts.labels));
   const candidates = syllableFreq && bigramFreq ? all.slice(0, k) : all.slice(0, 1);
   if (!prefix && !suffix) return candidates;
   return candidates.map((c) => ({ ...c, hangul: prefix + c.hangul + suffix }));
@@ -230,7 +241,7 @@ export function parseYaleWordCandidates(word, opts = {}, k = 5) {
 //   자모로 쓴다 (-(u)n → -(으)ㄴ, ka-ss-ta → 가-ㅆ-다, ku]-n1 → 그]-ㄴ1). 그 밖에는 원문 그대로
 //   (NP, pp., (p. 12), 214m)
 // - Yale에 없는 글자가 든 구간(John)·대문자 약어(IP)는 원문 그대로. 숫자가 바로 붙은 단독 e는
-//   공범주 표기(e1)로 보고 그대로 둔다. 번호의 글자(1a, isNumberLabel)도 그대로
+//   공범주 표기(e1)로 보고 그대로 둔다. 번호의 글자(1a, 줄머리의 a.)도 그대로
 // - opts.dict(사용자 사전)가 있으면 사전 항목이 엔진 결과보다 우선 (사전 형식은 user-dict.ts)
 // 후보: { hangul, score, parts, dict } — parts는 구간별 출력(자음 구간은 자모·원문), 사전 문자열을 그대로
 //   쓴 경우 null. dict는 사전 항목이 쓰였는지

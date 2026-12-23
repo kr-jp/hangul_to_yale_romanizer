@@ -174,6 +174,46 @@ describe('번호의 글자 — 숫자에 바로 붙은 한 글자는 그대로 �
   });
 });
 
+describe('labels 옵션 — 줄머리의 번호로 본 토큰은 그대로 둔다 (lib/example-labels.ts)', () => {
+  const labels = new Set(['a.', '(i)', "a'.", 'A:', 'a．', 'e)', "(a')", '[i]', '（e）']);
+  const first = (token, opts) => parseYaleWordCandidates(token, opts)[0].hangul;
+
+  test('목록에 있는 토큰만, 목록이 있을 때만', () => {
+    for (const keepHyphens of [false, true]) {
+      for (const token of labels) assert.equal(first(token, { labels, keepHyphens }), token);
+      assert.equal(first('(a)', { labels, keepHyphens }), '(아)');
+      assert.equal(first('i.', { labels, keepHyphens }), '이.');
+    }
+    // 앞의 결과가 다음 변환에 남지 않는다
+    for (const [token, hangul] of [['a.', '아.'], ['(i)', '(이)'], ["a'.", "아'."], ['A:', '아:']]) {
+      assert.equal(first(token), hangul);
+      assert.equal(first(token, { labels }), token);
+      assert.equal(first(token, { labels: null }), hangul);
+    }
+  });
+
+  test('번호 뒤에 구두점이나 본문이 이어져도 번호는 그대로, 낱말에 붙은 괄호는 변환', () => {
+    for (const [token, hangul] of [['a．Mina-ka', 'a．미나가'], ['A:eti', 'A:어디'], ['a.*ka-ss-ta', 'a.*갔다'], ['（e）ka', '（e）가']]) {
+      assert.equal(first(token, { labels }), hangul);
+    }
+    for (const token of ['(i),', '(i).', '((i)', '(i)/(i),', '“(i)”', 'e),', "(a'),", '[i];', '（e）、', 'a.,']) {
+      assert.equal(first(token, { labels }), token);
+    }
+    for (const [token, hangul] of [
+      ['-(i)na', '-(이)나'], ['(i)na', '(이)나'], ['chayk(i)', '책(이)'], ['(i)-lang', '(이)-랑'], ['ke)', '거)'], ['a...', '아...'], ['a.i', '아이'],
+    ]) {
+      assert.equal(first(token, { labels }), first(token));
+      assert.equal(first(token, { labels }), hangul);
+    }
+  });
+
+  test('사용자 사전이 먼저', () => {
+    const dict = { segment: new Map(), whole: new Map([['a', '아']]) };
+    assert.equal(first('a.', { labels, dict }), '아.');
+    assert.equal(first('(i)', { labels, dict }), '(i)');
+  });
+});
+
 describe('문자 소실 방지·원문 보존', () => {
   test("'wo'(Yale에 없는 모음 표기)가 있어도 자음이 사라지지 않음", () => {
     assert.equal(reverseConvert('kwon'), 'kw온');

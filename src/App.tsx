@@ -19,6 +19,7 @@ import { useFrequencyData } from './hooks/useFrequencyData';
 import { useConvertedOutput } from './hooks/useConvertedOutput';
 import { appReducer, initAppState, toDraft, toShareState, type OptionPatch } from './lib/app-state';
 import { buildGlossTable, collectShareGlosses, getOpts, splitLines } from './lib/convert-pipeline';
+import { findLabels } from './lib/example-labels';
 import {
   KEYS,
   readUserDictRaw,
@@ -116,6 +117,10 @@ export default function App() {
   const freq = useFrequencyData(state.direction);
   const ready = freq.status === 'ready';
 
+  const lines = useMemo(() => splitLines(state.input, state.direction), [state.input, state.direction]);
+  // 줄머리의 번호로 본 표기들. 입력할 때마다 새로 찾지만, 목록이 그대로면 opts도 그대로다 (나란히 보기 전체를 다시 계산하지 않게)
+  const labels = useMemo(() => (state.direction === 'y2h' ? findLabels(lines).join(' ') : ''), [lines, state.direction]);
+
   const dict = useMemo(() => mergeDicts(userDict, state.sessionDict), [userDict, state.sessionDict]);
   const opts = useMemo(
     () => ({
@@ -126,8 +131,9 @@ export default function App() {
         keepHyphens: state.keepHyphens,
       }),
       dict: dictSize(dict) ? dict : null,
+      labels: labels ? new Set(labels.split(' ')) : null,
     }),
-    [state.sepEnabled, state.sepChar, state.labial, state.keepHyphens, dict],
+    [state.sepEnabled, state.sepChar, state.labial, state.keepHyphens, dict, labels],
   );
 
   // 출력은 파생값. 대량 입력은 Worker에서 계산하고 그동안 pending (useConvertedOutput)
@@ -147,7 +153,6 @@ export default function App() {
   );
   const pending = computing || (freq.status === 'loading' && state.input.trim() !== '');
 
-  const lines = useMemo(() => splitLines(state.input, state.direction), [state.input, state.direction]);
   // 인터리니어는 지연 렌더 — 입력이 많아도 행 재렌더가 타이핑을 막지 않는다 (React가 중단·재개).
   // 입력을 고치면 글로스도 새 줄로 옮겨져 함께 바뀌므로 같이 미룬다. 글로스만 고쳤으면 그 칸에 바로 보여야 하므로 미루지 않는다
   const annotated = useMemo(() => ({ lines, glosses: state.glosses }), [lines, state.glosses]);
