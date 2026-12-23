@@ -13,12 +13,13 @@ import InterlinearPanel from './components/InterlinearPanel';
 import HistoryDrawer from './components/HistoryDrawer';
 import RefDrawer from './components/RefDrawer';
 import DictionaryDrawer from './components/DictionaryDrawer';
+import { Button } from './components/ui/button';
 import { Toaster } from './components/ui/sonner';
 import { useI18n } from './hooks/useI18n';
 import { useAutosave } from './hooks/useAutosave';
 import { useFrequencyData } from './hooks/useFrequencyData';
 import { useConvertedOutput } from './hooks/useConvertedOutput';
-import { appReducer, initAppState, toDraft, toShareState, type OptionPatch } from './lib/app-state';
+import { appReducer, canUndoFile, initAppState, toDraft, toShareState, type OptionPatch } from './lib/app-state';
 import {
   buildGlossTable,
   collectShareGlosses,
@@ -55,6 +56,7 @@ import {
   planCorrection,
   summarizeEntries,
 } from './lib/user-dict';
+import type { LoadedText } from './lib/text-file';
 import type { DictChange, DictEntry, DictScope, Direction, HistoryItem, UserDict, WordEditor } from './lib/types';
 
 // 사전의 모든 키 (세션 항목 지우기용)
@@ -319,6 +321,44 @@ export default function App() {
     setHistOpen(false);
   };
 
+  // 파일을 불러오면 쓰던 입력이 통째로 바뀐다 — 기록에 남기고, 알림의 버튼이나 Ctrl+Z로 되돌릴 수 있게 한다
+  const undoToast = useRef<string | number>(0);
+  const closeUndoToast = useCallback(() => {
+    if (undoToast.current) toast.dismiss(undoToast.current);
+  }, []);
+  const handleFileLoad = ({ text, cp949, broken }: LoadedText) => {
+    const replaced = state.input.trim() !== '';
+    commitHistory();
+    dispatch({ type: 'LOAD_FILE', text });
+    closeUndoToast();
+    const [title, ...notes] = [
+      ...(replaced ? [t('fileReplaced')] : []),
+      ...(cp949 ? [t('fileCp949')] : []),
+      ...(broken ? [t('fileBroken').replace('{n}', String(broken))] : []),
+    ];
+    if (!title) return;
+    const undo = (
+      <Button variant="outline" size="xs" className="ml-auto shrink-0" onClick={() => undoFileRef.current()}>
+        {t('undo')}
+      </Button>
+    );
+    const id = toast(title, { description: notes.join(' '), duration: 8000, action: replaced ? undo : undefined });
+    if (replaced) undoToast.current = id;
+  };
+  const undoFile = () => {
+    commitHistory();
+    dispatch({ type: 'UNDO_FILE' });
+    closeUndoToast();
+  };
+  const undoFileRef = useRef(undoFile);
+  useEffect(() => {
+    undoFileRef.current = undoFile;
+  });
+  // 방향을 바꾸거나 기록·링크를 열면 되돌릴 것이 없다 — 버튼이 남아 있지 않게
+  useEffect(() => {
+    if (!state.fileUndo) closeUndoToast();
+  }, [state.fileUndo, closeUndoToast]);
+
   // 인터리니어(메모화)에 넘기는 콜백은 참조를 고정 — 입력이 바뀔 때마다 행 전체가 다시 그려지지 않게
   const commitRef = useRef(commitHistory);
   useEffect(() => {
@@ -451,6 +491,12 @@ export default function App() {
             direction={state.direction}
             input={state.input}
             onInputChange={(value, caret) => dispatch({ type: 'SET_INPUT', value, caret })}
+            onFileLoad={handleFileLoad}
+            onUndoFile={() => {
+              if (!canUndoFile(state)) return false;
+              undoFile();
+              return true;
+            }}
             output={output}
             pending={pending}
             dataFailed={freq.status === 'failed'}

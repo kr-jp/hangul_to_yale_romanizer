@@ -49,10 +49,17 @@ export interface AppState {
   // 입력을 고치는 동안 잠시 자리를 잃은 글로스와 번역 (glosses.ts)
   detachedGlosses: readonly DetachedGloss[];
   detachedTranslations: readonly DetachedTranslation[];
+  // 파일을 불러와 입력이 통째로 바뀌었으면 그 파일의 글과 바뀌기 전의 것 (LOAD_FILE·UNDO_FILE)
+  fileUndo: { file: string; before: InputState } | null;
 }
 
-// 입력이 다른 글로 바뀌면 그 글에는 자리를 잃은 것이 없다
-const NOTHING_DETACHED = { detachedGlosses: [], detachedTranslations: [] };
+type InputState = Pick<
+  AppState,
+  'input' | 'glosses' | 'translations' | 'detachedGlosses' | 'detachedTranslations' | 'fileUndo'
+>;
+
+// 입력이 다른 글로 바뀌면 그 글에는 자리를 잃은 것도, 되돌릴 파일도 없다
+const NEW_TEXT = { detachedGlosses: [], detachedTranslations: [], fileUndo: null };
 
 export type OptionPatch = Partial<
   Pick<
@@ -69,8 +76,9 @@ export type OptionPatch = Partial<
 > & { labial?: boolean }; // 지금 방향의 것
 
 export type AppAction =
-  // caret = 고친 직후의 커서 위치. 없으면 입력 전체가 다른 내용으로 바뀐 것(파일)으로 보고 글로스를 이어받지 않는다
-  | { type: 'SET_INPUT'; value: string; caret?: number }
+  | { type: 'SET_INPUT'; value: string; caret: number } // caret = 고친 직후의 커서 위치
+  | { type: 'LOAD_FILE'; text: string } // 입력 전체가 다른 내용으로 바뀐다 — 글로스를 이어받지 않는다
+  | { type: 'UNDO_FILE' }
   | { type: 'SET_DIRECTION'; value: Direction }
   | { type: 'SET_OPTION'; patch: OptionPatch }
   | { type: 'SET_FORMAT'; value: OutputFormat }
@@ -84,7 +92,6 @@ export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case 'SET_INPUT': {
       const { value, caret } = action;
-      if (caret === undefined) return { ...state, input: value, ...NOTHING_DETACHED };
       if (state.glosses.size === 0 && state.translations.size === 0) return { ...state, input: value };
       // 불러온 파일의 줄바꿈이 \r\n이어도 입력란은 \n으로 돌려주므로 맞춰서 비교한다
       const clean = (text: string) => normalizeInput(text, state.direction).replace(/\r\n?/g, '\n');
@@ -102,11 +109,32 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         detachedTranslations: lines.detached,
       };
     }
+    case 'LOAD_FILE': {
+      const { input, glosses, translations, detachedGlosses, detachedTranslations, fileUndo } = state;
+      const before = { input, glosses, translations, detachedGlosses, detachedTranslations, fileUndo };
+      return {
+        ...state,
+        input: action.text,
+        ...NEW_TEXT,
+        fileUndo: input.trim() ? { file: action.text, before } : null,
+      };
+    }
+    case 'UNDO_FILE': {
+      if (!state.fileUndo) return state;
+      const { before } = state.fileUndo;
+      return {
+        ...state,
+        ...before,
+        // 파일의 줄에 단 글로스와 번역도 남겨 둔다 — 그 파일을 다시 불러오면 이어서 쓴다
+        glosses: new Map([...state.glosses, ...before.glosses]),
+        translations: new Map([...state.translations, ...before.translations]),
+      };
+    }
     case 'SET_DIRECTION': {
       // 활성 방향 재선택 무시. 현재 입력을 보관하고 전환할 방향의 입력을 꺼낸다
       if (action.value === state.direction) return state;
       const drafts = { ...state.drafts, [state.direction]: state.input };
-      return { ...state, direction: action.value, input: drafts[action.value], drafts, ...NOTHING_DETACHED };
+      return { ...state, direction: action.value, input: drafts[action.value], drafts, ...NEW_TEXT };
     }
     case 'RESTORE_HISTORY': {
       // 기록한 때의 방향·입력·옵션·글로스·번역으로. 지금 입력은 호출 측이 먼저 기록해 둔다 (App commitHistory)
@@ -138,7 +166,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         glossEnabled: item.glosses || item.translations ? true : state.glossEnabled,
         glosses,
         translations,
-        ...NOTHING_DETACHED,
+        ...NEW_TEXT,
       };
     }
     case 'SET_OPTION': {
@@ -204,10 +232,17 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         glossEnabled: !!s.ge,
         glosses: byLine(s.g),
         translations: byLine(s.t),
-        ...NOTHING_DETACHED,
+        ...NEW_TEXT,
       };
     }
   }
+}
+
+// Ctrl+Z로 파일을 불러오기 전으로 돌아갈 때인가 — 입력이 불러온 파일 그대로일 때. 브라우저의 실행 취소는 그 뒤에 친 것까지만
+// 되돌리고 앱이 바꾼 입력에는 듣지 않는다. 입력란은 줄바꿈을 \n으로 돌려주므로 맞춰서 비교한다
+export function canUndoFile({ input, fileUndo }: AppState): boolean {
+  const lf = (text: string) => text.replace(/\r\n?/g, '\n');
+  return !!fileUndo && lf(input) === lf(fileUndo.file);
 }
 
 // 지금 상태 → 공유 링크·백업·초안에 담는 형태. 기본값인 선택 키는 생략한다 (예전 링크와 같은 모양)
@@ -299,7 +334,7 @@ export function initAppState(link: { search: string; hash: string; linkApplied: 
     glossEnabled: false,
     glosses: new Map(),
     translations: new Map(),
-    ...NOTHING_DETACHED,
+    ...NEW_TEXT,
   };
   const draft = parseDraft(readDraftRaw());
   const share = link.linkApplied && draft ? null : decodeShareState(link.search, link.hash);
