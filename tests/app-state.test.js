@@ -1,4 +1,4 @@
-// 앱 상태 (src/lib/app-state.ts) — 여는 순간의 상태(공유 링크·초안), 기록 복원, 공유 형식
+// 앱 상태 (src/lib/app-state.ts) — 여는 순간의 상태(공유 링크·초안), 기록 복원, 파일로 바뀐 입력 되돌리기, 공유 형식
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -20,7 +20,7 @@ const session = memoryStorage();
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: local });
 Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: session });
 
-const { appReducer, initAppState, toDraft, toShareState } = await import('../src/lib/app-state.ts');
+const { appReducer, canUndoFile, initAppState, toDraft, toShareState } = await import('../src/lib/app-state.ts');
 const { readDraftRaw, writeDraftRaw, clearDraft, writeLabial } = await import('../src/lib/storage.ts');
 const { encodeShareState, decodeShareState } = await import('../src/lib/url-codec.ts');
 const { splitLines } = await import('../src/lib/input-text.ts');
@@ -138,6 +138,16 @@ describe('공유 링크와 초안의 순서', () => {
     drafted();
     assert.equal(open('#s=%%%').input, '이 탭의 글');
   });
+
+  test('링크의 설정은 그 탭에만 — 새로고침해도 그대로이고 새 탭은 저장된 설정으로 연다', () => {
+    const settings = ({ direction, format, keepHyphens }) => ({ direction, format, keepHyphens });
+    const linked = open(link({ d: 'y2h', i: 'mek-ta', f: 'latex', h: true }));
+    assert.deepEqual(settings(linked), { direction: 'y2h', format: 'latex', keepHyphens: true });
+    assert.deepEqual(settings(reload(linked)), settings(linked));
+    assert.equal(local.data.size, 0);
+    session.data.clear(); // 새 탭
+    assert.deepEqual(settings(open()), { direction: 'h2y', format: 'plain', keepHyphens: false });
+  });
 });
 
 describe('양순음 뒤의 u — 표기(h2y)는 고른 쪽을 기억하고 읽기(y2h)는 늘 ON에서 시작한다', () => {
@@ -247,6 +257,71 @@ describe('기록 복원', () => {
     );
     assert.equal(state.direction, 'h2y');
     assert.equal(appReducer(state, { type: 'SET_DIRECTION', value: 'y2h' }).input, 'mek-ta');
+  });
+});
+
+describe('파일을 불러와 바뀐 입력 되돌리기', () => {
+  const type = (value, caret = value.length) => ({ type: 'SET_INPUT', value, caret });
+  const load = (text) => ({ type: 'LOAD_FILE', text });
+  const undo = { type: 'UNDO_FILE' };
+  const LINE = '나는 밥을 먹었다';
+  const glossed = () =>
+    run(open(), type(LINE), gloss(LINE, 1, '밥-ACC'), translation(LINE, 'I ate rice.'), type('나는 찬밥을 먹었다', 4));
+
+  test('입력과 글로스와 번역이 불러오기 전으로 돌아온다', () => {
+    const before = glossed(); // '찬'을 붙여 써서 '밥을'의 글로스가 잠시 자리를 잃었다
+    assert.equal(before.detachedGlosses.length, 1);
+    const loaded = run(before, load('파일의 글'));
+    assert.equal(loaded.input, '파일의 글');
+    assert.deepEqual([loaded.detachedGlosses, loaded.detachedTranslations], [[], []]);
+    assert.deepEqual(run(loaded, undo), before);
+    const spaced = '나는 찬 밥을 먹었다';
+    assert.deepEqual(run(loaded, undo, type(spaced, 5)).glosses.get(spaced), ['', '', '밥-ACC', '']);
+  });
+
+  test('비어 있던 입력에 불러왔으면 되돌릴 것이 없다', () => {
+    for (const input of ['', ' \n ']) {
+      const loaded = run(open(), type(input), load('파일의 글'));
+      assert.equal(canUndoFile(loaded), false);
+      assert.equal(run(loaded, undo), loaded);
+    }
+  });
+
+  test('Ctrl+Z는 불러온 그대로일 때만 — 그 뒤에 친 것은 브라우저가 되돌린다', () => {
+    const loaded = run(open(), type('전에 쓴 글'), load('첫 줄\r\n둘째 줄'));
+    assert.equal(canUndoFile(loaded), true);
+    const edited = run(loaded, type('첫 줄\n둘째 줄!'));
+    assert.equal(canUndoFile(edited), false);
+    assert.equal(canUndoFile(run(edited, type('첫 줄\n둘째 줄'))), true);
+    // 알림의 버튼은 고친 뒤에도 되돌린다
+    assert.equal(run(edited, undo).input, '전에 쓴 글');
+  });
+
+  test('파일을 잇달아 불러왔으면 한 번에 하나씩', () => {
+    const twice = run(open(), type('전에 쓴 글'), load('가'), load('나'));
+    const once = run(twice, undo);
+    assert.equal(once.input, '가');
+    assert.equal(canUndoFile(once), true);
+    const back = run(once, undo);
+    assert.equal(back.input, '전에 쓴 글');
+    assert.equal(canUndoFile(back), false);
+  });
+
+  test('파일의 줄에 단 글로스와 번역은 되돌려도 남아, 다시 불러오면 이어 쓴다', () => {
+    const back = run(glossed(), load('철수가 왔다'), gloss('철수가 왔다', 0, 'NOM'), translation('철수가 왔다', 'T'), undo);
+    const again = run(back, load('철수가 왔다'));
+    assert.deepEqual(again.glosses.get('철수가 왔다'), ['NOM', '']);
+    assert.equal(again.translations.get('철수가 왔다'), 'T');
+  });
+
+  test('방향을 바꾸거나 기록·링크를 열거나 새로고침하면 되돌리지 않는다', () => {
+    const loaded = run(open(), type('전에 쓴 글'), load('파일의 글'));
+    const item = { id: 1, text: '파일의 글', opts: { sep: '', labial: true }, direction: 'h2y', ts: '', pinned: false, tags: [] };
+    const share = { d: 'h2y', i: '파일의 글', l: true, s: '', se: false, il: true, f: 'plain', n: false };
+    for (const action of [{ type: 'SET_DIRECTION', value: 'y2h' }, { type: 'RESTORE_HISTORY', item }, { type: 'APPLY_SHARE', share }]) {
+      assert.equal(run(loaded, action).fileUndo, null, action.type);
+    }
+    assert.equal(reload(loaded).fileUndo, null);
   });
 });
 

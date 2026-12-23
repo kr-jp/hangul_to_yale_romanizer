@@ -13,12 +13,13 @@ import InterlinearPanel from './components/InterlinearPanel';
 import HistoryDrawer from './components/HistoryDrawer';
 import RefDrawer from './components/RefDrawer';
 import DictionaryDrawer from './components/DictionaryDrawer';
+import { Button } from './components/ui/button';
 import { Toaster } from './components/ui/sonner';
 import { useI18n } from './hooks/useI18n';
 import { useAutosave } from './hooks/useAutosave';
 import { useFrequencyData } from './hooks/useFrequencyData';
 import { useConvertedOutput } from './hooks/useConvertedOutput';
-import { appReducer, initAppState, toDraft, toShareState, type OptionPatch } from './lib/app-state';
+import { appReducer, canUndoFile, initAppState, toDraft, toShareState, type OptionPatch } from './lib/app-state';
 import {
   buildGlossTable,
   collectShareGlosses,
@@ -29,6 +30,7 @@ import {
 import { findLabels } from './lib/example-labels';
 import { quoteTranslation } from './lib/gloss-format';
 import {
+  historyDirection,
   KEYS,
   readUserDictRaw,
   recordHistory,
@@ -55,7 +57,17 @@ import {
   planCorrection,
   summarizeEntries,
 } from './lib/user-dict';
-import type { DictChange, DictEntry, DictScope, Direction, HistoryItem, UserDict, WordEditor } from './lib/types';
+import type { LoadedText } from './lib/text-file';
+import type {
+  DictChange,
+  DictEntry,
+  DictScope,
+  Direction,
+  HistoryItem,
+  OutputFormat,
+  UserDict,
+  WordEditor,
+} from './lib/types';
 
 // 사전의 모든 키 (세션 항목 지우기용)
 function allKeys(d: UserDict): { scope: DictScope; key: string }[] {
@@ -78,26 +90,6 @@ export default function App() {
   const [dictOpen, setDictOpen] = useState(false);
   // 사용자 사전 (저장분). 이번 세션 항목(state.sessionDict)과 합쳐 y2h 변환에 넘긴다
   const [userDict, setUserDict] = useState<UserDict>(() => dictFromJSON(readUserDictRaw()));
-
-  // format은 변경 시마다 localStorage에 기록 (공유 URL 복원 포함 — 원본 setFormat 경유 동작, §8-5)
-  useEffect(() => {
-    writeFormat(state.format);
-  }, [state.format]);
-
-  // 변환 방향 영속화 — 다시 열어도 마지막에 쓰던 방향 (format과 같이 공유 URL로 열었을 때도 기록)
-  useEffect(() => {
-    writeDirection(state.direction);
-  }, [state.direction]);
-
-  // タブ区切り 설정 영속화
-  useEffect(() => {
-    writeTabCopy(state.tabCopy);
-  }, [state.tabCopy]);
-
-  // 형태소 경계 '-' 표시 설정 영속화
-  useEffect(() => {
-    writeKeepHyphens(state.keepHyphens);
-  }, [state.keepHyphens]);
 
   // 사용자 사전 영속화 — 저장소에서 읽어 온 값 그대로면(첫 렌더, 다른 탭이 저장한 것) 다시 쓰지 않는다
   const storedDict = useRef(userDict);
@@ -316,8 +308,47 @@ export default function App() {
   const handleRestore = (item: HistoryItem) => {
     commitHistory();
     dispatch({ type: 'RESTORE_HISTORY', item });
+    writeDirection(historyDirection(item)); // 이 기록에서 이어 쓰는 것이므로 방향을 바꾼 것과 같다
     setHistOpen(false);
   };
+
+  // 파일을 불러오면 쓰던 입력이 통째로 바뀐다 — 기록에 남기고, 알림의 버튼이나 Ctrl+Z로 되돌릴 수 있게 한다
+  const undoToast = useRef<string | number>(0);
+  const closeUndoToast = useCallback(() => {
+    if (undoToast.current) toast.dismiss(undoToast.current);
+  }, []);
+  const handleFileLoad = ({ text, cp949, broken }: LoadedText) => {
+    const replaced = state.input.trim() !== '';
+    commitHistory();
+    dispatch({ type: 'LOAD_FILE', text });
+    closeUndoToast();
+    const [title, ...notes] = [
+      ...(replaced ? [t('fileReplaced')] : []),
+      ...(cp949 ? [t('fileCp949')] : []),
+      ...(broken ? [t('fileBroken').replace('{n}', String(broken))] : []),
+    ];
+    if (!title) return;
+    const undo = (
+      <Button variant="outline" size="xs" className="ml-auto shrink-0" onClick={() => undoFileRef.current()}>
+        {t('undo')}
+      </Button>
+    );
+    const id = toast(title, { description: notes.join(' '), duration: 8000, action: replaced ? undo : undefined });
+    if (replaced) undoToast.current = id;
+  };
+  const undoFile = () => {
+    commitHistory();
+    dispatch({ type: 'UNDO_FILE' });
+    closeUndoToast();
+  };
+  const undoFileRef = useRef(undoFile);
+  useEffect(() => {
+    undoFileRef.current = undoFile;
+  });
+  // 방향을 바꾸거나 기록·링크를 열면 되돌릴 것이 없다 — 버튼이 남아 있지 않게
+  useEffect(() => {
+    if (!state.fileUndo) closeUndoToast();
+  }, [state.fileUndo, closeUndoToast]);
 
   // 인터리니어(메모화)에 넘기는 콜백은 참조를 고정 — 입력이 바뀔 때마다 행 전체가 다시 그려지지 않게
   const commitRef = useRef(commitHistory);
@@ -403,21 +434,29 @@ export default function App() {
     dispatch({ type: 'CHANGE_SESSION_DICT', change: { remove: allKeys(state.sessionDict) } });
   };
 
+  // 형식·방향·스위치는 직접 바꾼 것만 저장한다 — 남의 공유 링크를 열었다고 다음에 여는 탭의 설정이 바뀌지 않게.
+  // 링크를 연 탭에서는 초안이 링크의 설정을 이어 간다
   const handleDirectionChange = (d: Direction) => {
     if (d === state.direction) return;
     commitHistory();
     dispatch({ type: 'SET_DIRECTION', value: d });
+    writeDirection(d);
+  };
+
+  const handleFormatChange = (f: OutputFormat) => {
+    dispatch({ type: 'SET_FORMAT', value: f });
+    writeFormat(f);
   };
 
   // 스위치 변경 — 툴바(변환)·내보내기 바(출력)·나란히 보기 머리 줄(보기) 세 곳에서 쓴다.
   // 나란히 보기(메모화)에도 넘기므로 참조를 고정
-  const setOption = useCallback(
-    (patch: OptionPatch) => dispatch({ type: 'SET_OPTION', patch }),
-    [],
-  );
+  const setOption = useCallback((patch: OptionPatch) => {
+    dispatch({ type: 'SET_OPTION', patch });
+    if (patch.tabCopy !== undefined) writeTabCopy(patch.tabCopy);
+    if (patch.keepHyphens !== undefined) writeKeepHyphens(patch.keepHyphens);
+  }, []);
 
-  // 양순음 뒤의 ㅜ를 u로 적을지 wu로 적을지는 직접 고른 것만 기억한다 —
-  // 남의 공유 링크나 예전 기록을 열었다고 다음 탭의 표기가 바뀌지 않게
+  // 양순음 뒤의 ㅜ를 u로 적을지 wu로 적을지. 기록을 복원하며 바뀐 것도 저장하지 않는다
   const handleConvertOption = (patch: OptionPatch) => {
     setOption(patch);
     if (state.direction === 'h2y' && patch.labial !== undefined) writeLabial(patch.labial);
@@ -451,6 +490,12 @@ export default function App() {
             direction={state.direction}
             input={state.input}
             onInputChange={(value, caret) => dispatch({ type: 'SET_INPUT', value, caret })}
+            onFileLoad={handleFileLoad}
+            onUndoFile={() => {
+              if (!canUndoFile(state)) return false;
+              undoFile();
+              return true;
+            }}
             output={output}
             pending={pending}
             dataFailed={freq.status === 'failed'}
@@ -472,7 +517,7 @@ export default function App() {
             format={state.format}
             numbered={state.numbered}
             tabCopy={state.tabCopy}
-            onFormatChange={(f) => dispatch({ type: 'SET_FORMAT', value: f })}
+            onFormatChange={handleFormatChange}
             onOptionChange={setOption}
             onCopy={handleCopy}
             onDownload={handleDownload}

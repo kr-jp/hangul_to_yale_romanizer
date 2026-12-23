@@ -160,7 +160,7 @@ describe('다른 단어에는 붙지 않는다', () => {
   test('입력을 비우고 새로 쓰거나 파일을 불러오면 이어받지 않는다', () => {
     const ed = glossed().before('나는').replace(LINE.length, '');
     assert.deepEqual(ed.type('나는 간다').glosses(), [null]);
-    const file = glossed().dispatch({ type: 'SET_INPUT', value: '나는 간다' });
+    const file = glossed().dispatch({ type: 'LOAD_FILE', text: '나는 간다' });
     assert.deepEqual(file.glosses(), [null]);
   });
 
@@ -170,12 +170,12 @@ describe('다른 단어에는 붙지 않는다', () => {
       '방향 전환': { type: 'SET_DIRECTION', value: 'y2h' },
       기록: { type: 'RESTORE_HISTORY', item: { text: OTHER, opts: { sep: '', labial: true }, direction: 'h2y' } },
       링크: { type: 'APPLY_SHARE', share: { d: 'h2y', i: OTHER, l: true, s: '', se: false, il: true, f: 'plain', n: false, g: { x: ['x'] } } },
-      파일: { type: 'SET_INPUT', value: OTHER },
+      파일: { type: 'LOAD_FILE', text: OTHER },
     };
     for (const [name, action] of Object.entries(actions)) {
       const ed = glossed()
         .dispatch({ type: 'SET_DIRECTION', value: 'y2h' })
-        .dispatch({ type: 'SET_INPUT', value: OTHER })
+        .dispatch({ type: 'LOAD_FILE', text: OTHER })
         .dispatch({ type: 'SET_DIRECTION', value: 'h2y' });
       ed.before('밥을').type('맛있는');
       assert.deepEqual(ed.state.detachedGlosses, [{ start: 6, end: 8, gloss: '밥-ACC' }]);
@@ -472,7 +472,7 @@ describe('번역은 고치는 줄을 따라간다', () => {
   });
 
   test('파일을 불러오면 이어받지 않는다', () => {
-    const ed = two().dispatch({ type: 'SET_INPUT', value: '철수가 책을 읽었다.' });
+    const ed = two().dispatch({ type: 'LOAD_FILE', text: '철수가 책을 읽었다.' });
     assert.deepEqual(ed.translations(), ['']);
   });
 });

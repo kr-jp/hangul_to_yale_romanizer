@@ -1,9 +1,8 @@
 // 인터리니어 블록 — 윗줄 원문 토큰, 아랫줄 변환 (설계 문서 §4.4)
-// 행 클릭 = formatSingleGlossedExample 결과 복사(Plain + タブ区切り ON이면 공백→탭, 글로스나 번역이 있으면 표(TSV)로 직접 만든다 —
-// lib/clipboard exampleClipboardText. 둘 다 없으면 내부 위임으로 현행과 바이트 동일).
+// 행 클릭 = formatSingleGlossedExample 결과 복사(Plain + タブ区切り ON이면 표(TSV) — lib/clipboard exampleClipboardText).
 // y2h 아랫줄 어절은 WordPopover로 후보 선택·직접 입력(사용자 사전) — 클릭이 행 복사로 버블되지 않게 차단.
 // 글로스 모드(Stage 5 §2.1): 어절-컬럼 레이아웃 + 어절별 글로스 input, 그 아래에 번역 input. off면 현행 2행 그대로.
-import { Fragment } from 'react';
+import { Fragment, useRef, type MouseEvent } from 'react';
 import { CopyIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import WordPopover from './WordPopover';
@@ -26,7 +25,7 @@ export interface InterlinearBlockProps {
   glossEnabled: boolean;
   gloss: string[]; // 토큰 수로 패딩 완료본 (Panel이 부착·패딩 — gloss-format은 길이 방어 안 함)
   translation: string;
-  tabCopy: boolean; // タブ区切り — Plain 복사 시 공백→탭 치환 (메인 복사 버튼과 통일)
+  tabCopy: boolean; // タブ区切り — Plain 복사 시 칸을 탭으로 (메인 복사 버튼과 통일)
   onCopied?(): void; // 행 복사 시 호출 (히스토리 확정용)
   editor: WordEditor | null; // y2h 어절 편집 (h2y는 null)
   // Panel이 lineKey 커링
@@ -63,7 +62,7 @@ export default function InterlinearBlock({
 }: InterlinearBlockProps) {
   const { t } = useI18n();
 
-  // 행 클릭 = 현재 형식으로 단일 예문 복사.
+  // 예문 하나를 현재 형식으로 복사.
   // タブ区切り ON이면 Plain에서 칸을 탭으로 — 메인 복사 버튼과 동일 규칙 (2026-06-12 통일, lib/clipboard)
   const handleCopy = () => {
     const text = exampleClipboardText(tokens, romas, glossEnabled ? gloss : undefined, format, {
@@ -74,6 +73,19 @@ export default function InterlinearBlock({
     });
     onCopied?.();
     void copyText(text).then((ok) => toast(t(ok ? 'copied' : 'copyFailed'), { duration: 2000 }));
+  };
+
+  // 행 클릭 = 예문 복사. 누르면서 글자를 골랐으면(드래그, 두 번 누르기, Shift+클릭) 그 글자를 쓰려는 것이므로 덮어쓰지 않는다.
+  // 이미 고른 글자를 한 번 누른 것은 보통의 클릭이다 — 그 선택은 클릭 이벤트가 끝난 뒤에 풀린다
+  const pressedAt = useRef([0, 0]);
+  const handleRowPress = (e: MouseEvent) => {
+    pressedAt.current = [e.clientX, e.clientY];
+  };
+  const handleRowClick = (e: MouseEvent) => {
+    const [x, y] = pressedAt.current;
+    const isSelecting = e.detail > 1 || e.shiftKey || Math.hypot(e.clientX - x, e.clientY - y) > 3;
+    if (isSelecting && window.getSelection()?.toString()) return;
+    handleCopy();
   };
 
   // 키보드로도 예문을 복사할 수 있게 하는 버튼 — 행 클릭은 마우스 전용이라 Tab으로는 닿지 않았다.
@@ -124,7 +136,7 @@ export default function InterlinearBlock({
   if (glossEnabled) {
     // 어절-컬럼 레이아웃 — flex-wrap으로 어절 컬럼이 통째로 줄바꿈 (§2.1)
     return (
-      <div onClick={handleCopy} className={rowClass}>
+      <div onMouseDown={handleRowPress} onClick={handleRowClick} className={rowClass}>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {tokens.map((tk, i) => {
@@ -176,7 +188,7 @@ export default function InterlinearBlock({
   }
 
   return (
-    <div onClick={handleCopy} className={rowClass}>
+    <div onMouseDown={handleRowPress} onClick={handleRowClick} className={rowClass}>
       {/* H1: 줄별 언어에 맞춰 폰트 분리 — 윗줄(원문): h2y=한글 sans / y2h=Yale mono, 아랫줄은 반대.
           두 줄 모두 자료라 같은 크기·같은 글자색 — 구분은 글꼴과 줄 위치로 */}
       <div className="min-w-0 flex-1">

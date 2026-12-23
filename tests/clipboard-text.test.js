@@ -3,7 +3,8 @@
 //   예전에는 같은 치환식이 세 곳에 복제되어 있었다)
 // - 글로스 3행 블록은 표(TSV)로 직접 만든다. 공백을 탭으로 바꾸면 번호를 켰을 때·가운데 칸이 빈 글로스·공백이 든 글로스에서
 //   행마다 칸 수가 달라져 Word 표·Excel에 붙이면 열이 어긋났다
-// - 글로스가 없으면 예전과 바이트 동일
+// - 글로스가 없으면 예전과 바이트 동일. 다만 예문 행 복사의 번호는 첫 행에 붙고 나머지 행은 첫 칸을 비운다
+//   (2026-12-23. 예전에는 둘째 행에만 붙어 원문과 로마자의 열이 한 칸씩 어긋났다)
 // - 번역 줄은 단어마다 탭으로 나누지 않는다 — 전체·예문 행·일부 선택 모두 (2026-12-23)
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -97,9 +98,11 @@ describe('글로스가 없으면 예전과 같다', () => {
     assert.equal(mainCopy(LINE, new Map([[LINE, ['', ' ', '']]]), { numbered: true }), legacy(output));
   });
 
-  test('예문 행 복사 — 번호는 예전처럼 둘째 줄 앞', () => {
-    assert.equal(rowCopy(undefined, { numbered: true }), '철수가\t밥을\t먹었다\n(3)\tchelswuka\tpapul\tmekessta');
-    assert.equal(rowCopy(['', '', ''], { numbered: true }), '철수가\t밥을\t먹었다\n(3)\tchelswuka\tpapul\tmekessta');
+  test('예문 행 복사 — 번호 없음', () => {
+    for (const gloss of [undefined, ['', '', '']]) {
+      assert.equal(rowCopy(gloss), '철수가\t밥을\t먹었다\nchelswuka\tpapul\tmekessta');
+      assert.equal(rowCopy(gloss, { tabCopy: false }), '철수가 밥을 먹었다\nchelswuka papul mekessta');
+    }
   });
 
   test('한 낱말 글로스를 모두 채우고 번호 없음 — 표와 공백 치환 결과가 같다', () => {
@@ -119,6 +122,15 @@ describe('글로스가 없으면 예전과 같다', () => {
     assert.equal(rowCopy(cells, { numbered: true, tabCopy: false }), '(3) 철수가 밥을 먹었다\nchelswuka papul mekessta\nCheolsu-NOM  eat-PST');
     assert.match(rowCopy(cells, { format: 'latex' }), /^\\begin\{exe\}/);
   });
+});
+
+test('예문 행 복사의 번호 — 글로스가 없어도 첫 행에 붙고 열이 맞는다', () => {
+  for (const gloss of [undefined, ['', '', '']]) {
+    const text = rowCopy(gloss, { numbered: true });
+    assert.equal(text, '(3)\t철수가\t밥을\t먹었다\n\tchelswuka\tpapul\tmekessta');
+    assert.deepEqual(columns(text), [4, 4]);
+    assert.equal(rowCopy(gloss, { numbered: true, tabCopy: false }), '(3) 철수가 밥을 먹었다\nchelswuka papul mekessta');
+  }
 });
 
 describe('번역 줄은 나누지 않는다 (Plain + タブ区切り)', () => {

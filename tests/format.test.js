@@ -103,10 +103,10 @@ describe('formatSingleExample', () => {
     assert.equal(formatSingleExample(tokens, romas, 'plain'), '한국어\nhankwuke');
   });
 
-  test('plain with number', () => {
+  test('plain with number — 번호는 첫 줄(원문) 앞', () => {
     assert.equal(
       formatSingleExample(tokens, romas, 'plain', { numbered: true, exampleIndex: 1 }),
-      '한국어\n(2) hankwuke'
+      '(2) 한국어\nhankwuke'
     );
   });
 

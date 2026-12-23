@@ -9,27 +9,18 @@ import { Textarea } from './ui/textarea';
 import { useI18n } from '@/hooks/useI18n';
 import { copyText, tabbedSelection, toClipboardText } from '@/lib/clipboard';
 import { cn } from '@/lib/utils';
+import { readTextFile, type LoadedText } from '@/lib/text-file';
 import type { Direction, OutputFormat } from '@/lib/types';
 
 // 파일 DnD 업로드 상한 (원본 dom.js MAX_UPLOAD_BYTES)
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
-// 텍스트 파일만 받는다 — 이미지 등을 텍스트로 읽어 입력란에 바이너리가 쏟아지던 문제 수정.
-// 확장자·MIME은 OS마다 비어 있기도 해서, 알려진 바이너리 MIME을 거르고 앞부분의 NUL 바이트로 판정
-// (UTF-16 텍스트는 NUL을 포함하므로 BOM이 있으면 텍스트로 본다)
-const BINARY_MIME = /^(image|audio|video|font)\/|^application\/(pdf|zip|gzip|octet-stream|msword|vnd\.)/;
-async function isTextFile(file: File): Promise<boolean> {
-  if (BINARY_MIME.test(file.type)) return false;
-  const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
-  const utf16Bom = (head[0] === 0xff && head[1] === 0xfe) || (head[0] === 0xfe && head[1] === 0xff);
-  return utf16Bom || !head.includes(0);
-}
-
 interface IOPanelsProps {
   direction: Direction;
   input: string;
-  // caret = 고친 직후의 커서 위치. 파일을 불러와 입력 전체가 바뀌었으면 없다
-  onInputChange(value: string, caret?: number): void;
+  onInputChange(value: string, caret: number): void; // caret = 고친 직후의 커서 위치
+  onFileLoad(file: LoadedText): void;
+  onUndoFile(): boolean; // Ctrl+Z — 불러온 파일을 되돌렸으면 true
   output: string;
   pending?: boolean; // 변환 중 — 대량 입력을 Worker가 변환하거나(출력은 직전 결과) 빈도 데이터를 받는 중(출력 없음)
   dataFailed: boolean; // 빈도 데이터를 받지 못해 변환하지 않음
@@ -50,10 +41,18 @@ function isSelectionKeyUp(e: React.KeyboardEvent): boolean {
   return e.shiftKey || key.startsWith('Arrow') || (key.toLowerCase() === 'a' && (e.metaKey || e.ctrlKey));
 }
 
+// Ctrl+Z(Mac은 Cmd+Z). 한글 자판에서는 key가 자모로 올 수 있어, 그때는 글쇠의 자리로 본다
+function isUndoKey(e: React.KeyboardEvent): boolean {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return false;
+  return /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() === 'z' : e.code === 'KeyZ';
+}
+
 export default function IOPanels({
   direction,
   input,
   onInputChange,
+  onFileLoad,
+  onUndoFile,
   output,
   pending = false,
   dataFailed,
@@ -69,9 +68,15 @@ export default function IOPanels({
   const { t } = useI18n();
   // 원본과 동일하게 입력/출력 공용 타이머 1개 (10ms 디바운스)
   const autoCopyTimer = useRef<number | undefined>(undefined);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const outputRef = useRef<HTMLTextAreaElement>(null);
   // 파일 드래그오버 시각 피드백 (원본 .dragover 클래스 상당)
   const [dragOver, setDragOver] = useState(false);
+  // 파일을 읽는 동안 입력이 바뀌었을 수 있으므로 다 읽은 때의 것을 부른다
+  const latestFileLoad = useRef(onFileLoad);
+  useEffect(() => {
+    latestFileLoad.current = onFileLoad;
+  });
 
   // 입력 칸 밖에 파일을 떨어뜨리면 브라우저가 그 파일을 열어 앱(입력 중인 내용)이 사라진다 — 창 전체에서 막는다.
   // 입력 칸의 핸들러가 먼저 받은 이벤트(defaultPrevented)는 건드리지 않는다
@@ -103,7 +108,7 @@ export default function IOPanels({
     setDragOver(false);
   }
 
-  // drop: 첫 파일만. 5MB 초과 → fileTooLarge, 텍스트가 아니면 fileNotText.
+  // drop: 첫 파일만. 5MB 초과 → fileTooLarge, 텍스트가 아니면 fileNotText, 인코딩을 모르면 fileEncoding.
   // 파일이 아닌 드롭(다른 곳에서 끌어온 글자)은 브라우저 기본 동작(입력란에 삽입)에 맡긴다 — handleDragOver·창 전체 차단과
   // 같은 조건. 예전에는 무조건 막아 글자를 끌어다 놓아도 아무 일도 없었다
   async function handleDrop(e: React.DragEvent<HTMLElement>) {
@@ -116,29 +121,32 @@ export default function IOPanels({
       toast(t('fileTooLarge'), { duration: 2000 });
       return;
     }
-    if (!(await isTextFile(file))) {
-      toast(t('fileNotText'), { duration: 3000 });
+    // 폴더를 놓았거나 그 사이에 지워진 파일이면 읽다가 실패한다
+    const loaded = await readTextFile(file).catch(() => 'fileReadError' as const);
+    if (typeof loaded === 'string') {
+      toast(t(loaded), { duration: loaded === 'fileEncoding' ? 6000 : 3000 });
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => onInputChange(String(reader.result || ''));
-    reader.onerror = () => toast(t('fileReadError'), { duration: 2000 });
-    reader.readAsText(file);
+    latestFileLoad.current(loaded);
+    inputRef.current?.focus({ preventScroll: true }); // 바로 Ctrl+Z로 되돌릴 수 있게
   }
 
-  // 출력 textarea 전용 — Plain + タブ区切り ON일 때만 칸을 탭으로 (lib/clipboard toClipboardText).
+  // 출력에서 고른 부분을 복사할 텍스트 — Plain + タブ区切り ON일 때만 칸을 탭으로 (lib/clipboard toClipboardText).
   // 전체를 골랐으면 복사 버튼과 같게 글로스·번역 블록은 표로 만든다. 일부만 골랐으면 구조를 알 수 없어 공백 치환 (번역 줄은 빼고)
   // (변환 중이면 보이는 것은 직전 결과라 지금 입력으로 만든 표와 다를 수 있어 공백 치환)
+  function selectedText(el: HTMLTextAreaElement): string {
+    const { value, selectionStart: s, selectionEnd: e } = el;
+    const sel = value.slice(s, e);
+    if (!sel) return '';
+    const table = sel === value && !pending ? glossTable : () => tabbedSelection(value, s, e, translationRows());
+    return toClipboardText(sel, format, tabCopy, table);
+  }
+
   function autoCopySelected(el: HTMLTextAreaElement) {
     window.clearTimeout(autoCopyTimer.current);
     autoCopyTimer.current = window.setTimeout(() => {
-      const s = el.selectionStart;
-      const e = el.selectionEnd;
-      const sel = e > s ? el.value.slice(s, e) : '';
-      if (!sel) return;
-      const table =
-        sel === el.value && !pending ? glossTable : () => tabbedSelection(el.value, s, e, translationRows());
-      const text = toClipboardText(sel, format, tabCopy, table);
+      const text = selectedText(el);
+      if (!text) return;
       onCopied?.();
       void copyText(text).then((ok) => toast(t(ok ? 'copied' : 'copyFailed'), { duration: 2000 }));
     }, 10);
@@ -172,9 +180,13 @@ export default function IOPanels({
           </div>
           <Textarea
             id="input"
+            ref={inputRef}
             rows={5}
             value={input}
             onChange={(e) => onInputChange(e.target.value, e.target.selectionEnd)}
+            onKeyDown={(e) => {
+              if (isUndoKey(e) && onUndoFile()) e.preventDefault();
+            }}
             placeholder={t(isY2H ? 'placeholderY2H' : 'placeholderH2Y')}
             spellCheck={false}
             className={cn(
@@ -228,6 +240,14 @@ export default function IOPanels({
               // H1: h2y 출력=Yale=mono(탭 정렬 가치), y2h 출력=한글=sans
               isY2H ? 'font-sans' : 'font-mono',
             )}
+            // Ctrl+C·복사 메뉴도 자동 복사와 같은 내용으로 — 맡겨 두면 방금 복사한 탭 구분을 공백 구분으로 덮어쓴다
+            onCopy={(e) => {
+              const text = selectedText(e.currentTarget);
+              if (!text) return;
+              e.preventDefault();
+              e.clipboardData.setData('text/plain', text);
+              onCopied?.();
+            }}
             onMouseUp={(e) => autoCopySelected(e.currentTarget)}
             onTouchEnd={(e) => autoCopySelected(e.currentTarget)}
             onKeyUp={(e) => {
