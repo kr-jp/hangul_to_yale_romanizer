@@ -18,6 +18,9 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
+// 'タブ区切り'가 쓰이는 형식인가 — LaTeX과 Markdown은 칸을 &나 |로 나눈다
+export const usesTabs = (format: OutputFormat) => format === 'plain';
+
 // 복사할 텍스트 — Plain + タブ区切り ON이면 Word 표·Excel에 붙일 수 있게 칸을 탭으로 나눈다(공백 run → 탭, 개행은 그대로).
 // 그 밖의 형식이나 タブ区切り OFF면 그대로. 복사 버튼·예문 행 복사·출력 선택(자동 복사와 Ctrl+C)이 모두 이 규칙을 쓴다.
 // table: 같은 내용의 표(TSV)를 만드는 함수 — 글로스·번역 블록은 공백을 탭으로 바꾸면 빈 칸이 사라지고, 여러 낱말 글로스와
@@ -28,7 +31,7 @@ export function toClipboardText(
   tabCopy: boolean,
   table?: () => string | null,
 ): string {
-  if (format !== 'plain' || !tabCopy) return text;
+  if (!usesTabs(format) || !tabCopy) return text;
   return table?.() ?? spacesToTabs(text);
 }
 

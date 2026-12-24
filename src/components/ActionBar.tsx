@@ -1,11 +1,12 @@
 // 내보내기 바 — 무엇을 내보낼지: 형식 세그먼트 + 출력 스위치(예문 번호·탭 구분) / 동작(URL 공유·백업 | 다운로드·복사)
 import { CopyIcon } from 'lucide-react';
 import { Button } from './ui/button';
-import { Label } from './ui/label';
-import { Switch } from './ui/switch';
+import OutputSwitch from './OutputSwitch';
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { useI18n } from '@/hooks/useI18n';
+import { usesTabs } from '@/lib/clipboard';
+import { usesNumbers } from '@/lib/convert-pipeline';
 import type { OutputFormat } from '@/lib/types';
 
 // 형식 이름은 두 언어에서 같다.
@@ -66,19 +67,21 @@ export default function ActionBar({
           ))}
         </ToggleGroup>
       </div>
-      <div className="flex items-center gap-2">
-        <Switch id="optNumbered" checked={numbered} onCheckedChange={(v) => onOptionChange({ numbered: v })} />
-        <Label htmlFor="optNumbered" className="cursor-pointer whitespace-nowrap">
-          {t('labelExampleNum')}
-        </Label>
-      </div>
+      <OutputSwitch
+        id="optNumbered"
+        label={t('labelExampleNum')}
+        checked={numbered}
+        onChange={(v) => onOptionChange({ numbered: v })}
+        unused={usesNumbers(format) ? null : t('numberedUnused')}
+      />
       {/* タブ区切り — 복사 시 공백→탭 치환 (기본 ON). OFF면 공백 유지. 영속화 (2026-06-12) */}
-      <div className="flex items-center gap-2">
-        <Switch id="optTabCopy" checked={tabCopy} onCheckedChange={(v) => onOptionChange({ tabCopy: v })} />
-        <Label htmlFor="optTabCopy" className="cursor-pointer whitespace-nowrap">
-          {t('labelTabCopy')}
-        </Label>
-      </div>
+      <OutputSwitch
+        id="optTabCopy"
+        label={t('labelTabCopy')}
+        checked={tabCopy}
+        onChange={(v) => onOptionChange({ tabCopy: v })}
+        unused={usesTabs(format) ? null : t('tabCopyUnused')}
+      />
       {/* 동작 — 약한 것에서 강한 것 순으로 놓아 주 버튼이 작업대의 맨 끝(데스크톱은 오른쪽 끝, 모바일은 맨 아래)에 온다.
           보이는 순서 = DOM 순서 = Tab 순서. 구분선이 이 무리 안에 있어 줄이 바뀌어도 함께 움직인다.
           아이콘은 주 버튼에만 — 나머지 셋은 글자만이라야 ja 라벨로도 한 줄(1024px 이상)·모바일 3칸에 들어간다.

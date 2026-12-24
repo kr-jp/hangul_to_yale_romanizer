@@ -8,8 +8,8 @@
 // - 번역 줄은 단어마다 탭으로 나누지 않는다 — 전체·예문 행·일부 선택 모두 (2026-12-23)
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { exampleClipboardText, tabbedSelection, toClipboardText } from '../src/lib/clipboard.ts';
-import { buildFormattedOutput, buildGlossTable } from '../src/lib/convert-pipeline.ts';
+import { exampleClipboardText, tabbedSelection, toClipboardText, usesTabs } from '../src/lib/clipboard.ts';
+import { buildFormattedOutput, buildGlossTable, usesNumbers } from '../src/lib/convert-pipeline.ts';
 import { quoteTranslation } from '../src/lib/gloss-format.js';
 
 const OPTS = { sep: '', labial: true, keepHyphens: false };
@@ -196,4 +196,20 @@ describe('buildGlossTable', () => {
     assert.equal(buildGlossTable('다른 문장', OPTS, false, 'h2y', NO_OVERRIDES, { enabled: true, map }), null);
     assert.equal(buildGlossTable('  ', OPTS, false, 'h2y', NO_OVERRIDES, { enabled: true, map }), null);
   });
+});
+
+// 내보내기 바는 이 둘을 보고 스위치를 흐리게 한다 — 실제 출력과 어긋나면 쓰이는 스위치를 못 누르게 된다 (2026-12-24)
+describe('형식마다 쓰이는 스위치', () => {
+  for (const format of ['plain', 'latex', 'markdown']) {
+    for (const [name, map] of [['글로스 없음', new Map()], ['글로스 있음', new Map([[LINE, ['Cheolsu-NOM', 'rice-ACC', 'eat-PST-DECL']]])]]) {
+      test(`${format}, ${name}: 예문 번호와 탭 구분이 결과를 바꾸는 형식에서만 쓰인다고 한다`, () => {
+        const gloss = { enabled: map.size > 0, map };
+        const output = (numbered) =>
+          buildFormattedOutput(LINE, OPTS, format, numbered, 'h2y', NO_OVERRIDES, gloss);
+        const copied = (tabCopy) => toClipboardText(output(0), format, tabCopy);
+        assert.equal(usesNumbers(format), output(1) !== output(0));
+        assert.equal(usesTabs(format), copied(true) !== copied(false));
+      });
+    }
+  }
 });

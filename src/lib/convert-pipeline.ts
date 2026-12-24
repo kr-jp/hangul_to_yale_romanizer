@@ -143,6 +143,9 @@ export function buildGlossTable(
   return glossed && formatGlossedOutput(glossed, 'gloss', { numbered });
 }
 
+// 예문 번호를 출력에 넣는 형식인가 — LaTeX은 문서에서 gb4e가 붙인다
+export const usesNumbers = (format: OutputFormat) => format !== 'latex';
+
 // 형식별 출력 텍스트 생성. numbered = 첫 예문의 번호, 0이면 번호 없음
 export function buildFormattedOutput(
   text: string,

@@ -26,6 +26,7 @@ import {
   collectShareTranslations,
   getOpts,
   splitLines,
+  usesNumbers,
 } from './lib/convert-pipeline';
 import { findLabels } from './lib/example-labels';
 import { quoteTranslation } from './lib/gloss-format';
@@ -508,7 +509,7 @@ export default function App() {
             inputAction={state.direction === 'y2h' ? <InputRulesPopover /> : null}
             // LaTeX은 gb4e가 문서 안에서 번호를 매기므로 쓰이지 않는다
             outputAction={
-              state.numbered && state.format !== 'latex' ? (
+              state.numbered && usesNumbers(state.format) ? (
                 <NumberStart value={state.numberStart} onChange={(n) => setOption({ numberStart: n })} />
               ) : null
             }
