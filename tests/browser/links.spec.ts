@@ -4,18 +4,18 @@ import { expect, t, test } from './app.ts';
 test('링크를 받은 사람에게 글로스, 번역, 고친 단어가 그대로 보인다', async ({ app, newVisitor }) => {
   await app.open();
   await app.choice('Yale → 한글').click();
-  await app.input.fill('mwunec-ye kassta');
-  await app.fix('문어져', '무너져'); // 만든 사람의 사전에만 있다
+  await app.input.fill('cenyek-ey kassta');
+  await app.fix('전역에', '저녁에'); // 만든 사람의 사전에만 있다
   await app.switch(t.labelGloss).click();
   await app.gloss('kassta').fill('go-PST-DECL');
-  await app.translation('mwunec-ye kassta').fill('It was collapsing.');
-  await expect(app.output).toHaveValue(/무너져 +갔다/);
+  await app.translation('cenyek-ey kassta').fill('I went in the evening.');
+  await expect(app.output).toHaveValue(/저녁에 +갔다/);
 
   const friend = await newVisitor();
   await friend.page.goto(await app.share());
   await expect(friend.output).toHaveValue(await app.output.inputValue());
   await expect(friend.gloss('kassta')).toHaveValue('go-PST-DECL');
-  await expect(friend.translation('mwunec-ye kassta')).toHaveValue('It was collapsing.');
+  await expect(friend.translation('cenyek-ey kassta')).toHaveValue('I went in the evening.');
 });
 
 test('링크의 설정은 그 탭에만 적용되고, 다음에 여는 탭은 내 설정 그대로다', async ({ app, newVisitor }) => {

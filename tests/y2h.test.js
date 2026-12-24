@@ -101,7 +101,7 @@ describe('parseYaleWordCandidates (빈도 데이터 없을 때 — best 1개)', 
 describe('실제 빈도 데이터 주입 — 빔서치 DP 경로', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '../data/syllable-freq.json'), 'utf-8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
   });
   after(() => setFrequencyData({ syllable: null, bigram: null, word: null }));
 

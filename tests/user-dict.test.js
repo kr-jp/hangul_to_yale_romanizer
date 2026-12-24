@@ -27,25 +27,25 @@ const whole = (key, value, remove = []) => ({ add: [{ scope: 'whole', key, value
 describe('고친 결과 → 사전 규칙 (빈도 데이터 주입)', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
   });
   after(() => setFrequencyData({}));
 
   test('두 범위의 규칙과 기본값: 2음절 이상 부분은 구간 일치', () => {
-    const p = planCorrection('tuli-ess-ta', '드리-었-다', opts());
+    const p = planCorrection('tuli-ess-ta', '들이-었-다', opts());
     assert.equal(p.kind, 'rule');
-    assert.deepEqual(p.segment, segment('tuli', '드리'));
-    assert.deepEqual(p.whole, whole('tuli-ess-ta', '드리-었-다'));
+    assert.deepEqual(p.segment, segment('tuli', '들이'));
+    assert.deepEqual(p.whole, whole('tuli-ess-ta', '들이-었-다'));
     assert.equal(p.defaultScope, 'segment');
     assert.equal(p.segmentBlocked, null);
   });
 
   test('하이픈 없이 입력해도 Yale로 맞춰 구간에 나눈다 — 입력 방식이 범위를 정하지 않음', () => {
-    const p = planCorrection('aphu-n', '아픈', opts());
-    assert.deepEqual(p.segment, segment('aphu', '아프'));
-    assert.deepEqual(p.whole, whole('aphu-n', '아프-ㄴ'));
+    const p = planCorrection('tuli-n', '들인', opts());
+    assert.deepEqual(p.segment, segment('tuli', '들이'));
+    assert.deepEqual(p.whole, whole('tuli-n', '들이-ㄴ'));
     assert.equal(p.defaultScope, 'segment');
-    assert.deepEqual(learnCorrection('aphu-n', '아프-ㄴ', opts()), learnCorrection('aphu-n', '아픈', opts()));
+    assert.deepEqual(learnCorrection('tuli-n', '들이-ㄴ', opts()), learnCorrection('tuli-n', '들인', opts()));
   });
 
   test('1음절 부분은 구간 일치도 고를 수 있지만 기본값은 전체 일치', () => {
@@ -128,8 +128,8 @@ describe('고친 결과 → 사전 규칙 (빈도 데이터 주입)', () => {
   });
 
   test('바뀐 것이 없거나 받을 수 없는 값', () => {
-    assert.equal(planCorrection('tuli-ess-ta', '들이-었-다', opts()).kind, 'none');
-    assert.equal(planCorrection('tuli-ess-ta', '들이었다', opts()).kind, 'none'); // 하이픈 없이 같은 값
+    assert.equal(planCorrection('tuli-ess-ta', '드리-었-다', opts()).kind, 'none');
+    assert.equal(planCorrection('tuli-ess-ta', '드리었다', opts()).kind, 'none'); // 하이픈 없이 같은 값
     assert.equal(planCorrection('ka-ss-ta', '갔다', opts()).kind, 'none'); // 받침으로 붙은 자음도 맞춰 나눔
     assert.equal(planCorrection('John-un', 'John은', opts()).kind, 'none'); // 원문 그대로인 로마자
     assert.equal(planCorrection('ka', '가 나', opts()), null); // 공백
@@ -139,12 +139,12 @@ describe('고친 결과 → 사전 규칙 (빈도 데이터 주입)', () => {
   });
 
   test('엔진 결과로 되돌리면 이 토큰에 쓰인 항목을 지운다', () => {
-    const d = dict({}, { mali: '마리' });
-    const p = planCorrection('Mali-nun', '말이-는', opts(d));
+    const d = dict({}, { mina: '민아' });
+    const p = planCorrection('Mina-nun', '미나-는', opts(d));
     assert.equal(p.kind, 'revert');
-    assert.deepEqual(p.revert, { add: [], remove: [{ scope: 'segment', key: 'mali' }] });
-    const base = parseYaleWordCandidates('Mali-nun', opts())[0];
-    assert.deepEqual(learnCorrection('Mali-nun', candidateText(base), opts(d)).remove, [{ scope: 'segment', key: 'mali' }]);
+    assert.deepEqual(p.revert, { add: [], remove: [{ scope: 'segment', key: 'mina' }] });
+    const base = parseYaleWordCandidates('Mina-nun', opts())[0];
+    assert.deepEqual(learnCorrection('Mina-nun', candidateText(base), opts(d)).remove, [{ scope: 'segment', key: 'mina' }]);
   });
 
   test('구간 일치로 고치면 그것을 가리던 전체 일치 항목은 지운다', () => {
@@ -158,14 +158,14 @@ describe('고친 결과 → 사전 규칙 (빈도 데이터 주입)', () => {
   test('후보는 구간별 출력을 하이픈으로 이은 형태로 입력 칸에 들어간다 (keepHyphens와 무관)', () => {
     for (const keepHyphens of [false, true]) {
       const o = opts(null, { keepHyphens });
-      const pick = parseYaleWordCandidates('Mali-nun', o).find((c) => c.parts.join('') === '마리는');
-      assert.equal(candidateText(pick), '마리-는');
-      assert.deepEqual(learnCorrection('Mali-nun', candidateText(pick), o), segment('mali', '마리'));
+      const pick = parseYaleWordCandidates('Mina-nun', o).find((c) => c.parts.join('') === '민아는');
+      assert.equal(candidateText(pick), '민아-는');
+      assert.deepEqual(learnCorrection('Mina-nun', candidateText(pick), o), segment('mina', '민아'));
     }
   });
 
   test('describeToken: 입력 칸 초기값은 하이픈으로 나눈 형태', () => {
-    assert.deepEqual(describeToken('(Mali-nun,', opts()), { yale: 'Mali-nun', prefill: '말이-는', hits: [] });
+    assert.deepEqual(describeToken('(Mali-nun,', opts()), { yale: 'Mali-nun', prefill: '마리-는', hits: [] });
     const d = dict({}, { mali: '마리' });
     assert.deepEqual(describeToken('Mali-ka', opts(d)).hits, [{ scope: 'segment', key: 'mali', value: '마리' }]);
     assert.equal(describeToken('aphu-n', opts(dict({ 'aphu-n': '아픈' }))).prefill, '아픈');

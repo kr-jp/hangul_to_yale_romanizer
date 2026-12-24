@@ -41,40 +41,41 @@ test('데이터를 받는 동안에는 변환 중이라고 알린다', async ({ 
 
 test('키보드로 고친 단어는 사전에 기억되어, 새로고침한 뒤에도 새 탭에서도 쓰인다', async ({ app, page }) => {
   await app.choice('Yale → 한글').click();
-  await app.input.fill('mwunec-ye kassta');
-  await app.word('문어져').press('Enter');
+  await app.input.fill('cenyek-ey kassta');
+  await app.word('전역에').press('Enter');
   const field = page.getByLabel(t.editLabel);
-  await field.fill('무너져');
+  await field.fill('저녁에');
   await field.press('Enter');
-  await expect(app.output).toHaveValue('무너져 갔다');
+  await expect(app.output).toHaveValue('저녁에 갔다');
 
   await page.reload();
-  await expect(app.output).toHaveValue('무너져 갔다');
+  await expect(app.output).toHaveValue('저녁에 갔다');
   const tab = await app.newTab();
-  await tab.input.fill('mwunecye');
-  await expect(tab.output).toHaveValue('무너져');
+  await tab.input.fill('cenyek');
+  await expect(tab.output).toHaveValue('저녁');
 });
 
 test('두 탭에서 고친 단어가 서로 지워지지 않는다', async ({ app }) => {
   await app.choice('Yale → 한글').click();
   const other = await app.newTab();
-  await app.input.fill('mwunec-ye mul');
-  await other.input.fill('mwunec-ye mul');
-  await app.fix('문어져', '무너져');
-  await expect(other.output).toHaveValue('무너져 물');
+  await app.input.fill('cenyek-ey mul');
+  await other.input.fill('cenyek-ey mul');
+  await app.fix('전역에', '저녁에');
+  await expect(other.output).toHaveValue('저녁에 물');
   await other.fix('물', '믈');
-  await expect(app.output).toHaveValue('무너져 믈');
+  await expect(app.output).toHaveValue('저녁에 믈');
 });
 
 test('틀리기 쉬운 단어에만 점선 밑줄이 붙고, 고치면 실선이 된다', async ({ app }) => {
   await app.choice('Yale → 한글').click();
-  await app.input.fill('Mali-nun mul-ul masi-nta');
-  await expect(app.word('말이는')).toHaveCSS('text-decoration-style', 'dotted');
-  await expect(app.word('물을')).toHaveCSS('text-decoration-line', 'none');
+  await app.input.fill('Mina-nun aphu-n Mali-lul manna-ss-ta');
+  await expect(app.word('미나는')).toHaveCSS('text-decoration-style', 'dotted');
+  // 하이픈 옆 조각의 목록(빈도 데이터의 h)도 받아서 쓴다 — 없으면 앞은, 말이를
+  for (const word of ['아픈', '마리를']) await expect(app.word(word)).toHaveCSS('text-decoration-line', 'none');
 
-  await app.fix('말이는', '마리는');
-  await expect(app.word('마리는')).toHaveCSS('text-decoration-line', 'underline');
-  await expect(app.word('마리는')).toHaveCSS('text-decoration-style', 'solid');
+  await app.fix('미나는', '민아는');
+  await expect(app.word('민아는')).toHaveCSS('text-decoration-line', 'underline');
+  await expect(app.word('민아는')).toHaveCSS('text-decoration-style', 'solid');
 });
 
 test('후보를 두 번 누르면 바로 바뀌고, Escape로 닫으면 그대로다', async ({ app, page }) => {
@@ -93,9 +94,9 @@ test('후보를 두 번 누르면 바로 바뀌고, Escape로 닫으면 그대�
 });
 
 test('긴 글은 Worker가 변환하고, 결과는 짧은 글과 같다', async ({ app, page }) => {
-  // 빈도 데이터(cenelul → 저널을)와 줄머리의 번호(a., b.)가 있어야 맞게 나오는 글 — 둘 다 Worker에 넘어갔는지 본다
-  const text = '(1) a. cenelul mannassta.\n    b. cip-ey kassta.';
-  const result = '(1) a. 저널을 만났다.\n    b. 집에 갔다.';
+  // 빈도 데이터(cenelul → 저널을, aphu-n → 아픈)와 줄머리의 번호(a., b.)가 있어야 맞게 나오는 글 — 모두 Worker에 넘어갔는지 본다
+  const text = '(1) a. cenelul mannassta.\n    b. aphu-n salam.';
+  const result = '(1) a. 저널을 만났다.\n    b. 아픈 사람.';
   await app.choice('Yale → 한글').click();
   await app.input.fill(text);
   await expect(app.output).toHaveValue(result);

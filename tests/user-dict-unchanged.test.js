@@ -24,7 +24,7 @@ const applyUnchanged = (token, o) => planCorrection(token, describeToken(token, 
 describe('고치지 않고 적용하면 사전 변경 없음 (빈도 데이터 주입)', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
   });
   after(() => setFrequencyData({}));
 
@@ -52,18 +52,18 @@ describe('고치지 않고 적용하면 사전 변경 없음 (빈도 데이터 �
   });
 
   test('값을 실제로 바꾸면 전과 같이 규칙·되돌리기', () => {
-    const o = opts({ whole: { 'aphu-n': '아픈' } });
+    const o = opts({ whole: { 'tuli-n': '들인' } });
     // 하이픈으로 구간을 직접 나눠 입력 — 구간 일치 규칙이 되고, 그것을 가리던 전체 일치 항목은 지운다
-    const p = planCorrection('aphu-n', '아프-ㄴ', o);
+    const p = planCorrection('tuli-n', '들이-ㄴ', o);
     assert.equal(p.kind, 'rule');
     assert.deepEqual(p.segment, {
-      add: [{ scope: 'segment', key: 'aphu', value: '아프' }],
-      remove: [{ scope: 'whole', key: 'aphu-n' }],
+      add: [{ scope: 'segment', key: 'tuli', value: '들이' }],
+      remove: [{ scope: 'whole', key: 'tuli-n' }],
     });
     // 엔진 결과로 되돌리면 항목 삭제
-    assert.deepEqual(planCorrection('aphu-n', '앞은', o).revert, {
+    assert.deepEqual(planCorrection('tuli-n', '드린', o).revert, {
       add: [],
-      remove: [{ scope: 'whole', key: 'aphu-n' }],
+      remove: [{ scope: 'whole', key: 'tuli-n' }],
     });
   });
 });

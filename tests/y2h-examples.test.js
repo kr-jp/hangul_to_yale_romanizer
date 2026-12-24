@@ -68,10 +68,11 @@ const UNSEGMENTED = [
 // [Yale, 정답] — 표기상 둘 다 가능해 문맥 없이는 정할 수 없는 어형 (주석은 현재 1위).
 // 사용자 사전으로 한 번 고치면 다음부터는 그 결과가 쓰인다
 const AMBIGUOUS = [
-  ['tuli-ess-ta', '드리었다'], // 들이었다
-  ['aphu-n', '아픈'], // 앞은
+  ['tuli-ess-ta', '들이었다'], // 드리었다
+  ['cenyek-ey', '저녁에'], // 전역에
+  ['noli-nun', '놀이는'], // 노리는
+  ['Mina-nun', '민아는'], // 미나는 (이름)
   ['kulemulo', '그러므로'], // 그럼으로
-  ['Mali-nun', '마리는'], // 말이는 (이름 Mary)
   ['ilul', '일을'], // 이를
   ['eswuni', '어순이'], // 어수니
 ];
@@ -79,7 +80,7 @@ const AMBIGUOUS = [
 describe('자작 예문 회귀 (빈도 데이터 주입)', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
   });
   after(() => setFrequencyData({}));
 

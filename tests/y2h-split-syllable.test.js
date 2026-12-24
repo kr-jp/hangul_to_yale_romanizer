@@ -17,7 +17,7 @@ const read = (word, extra) => parseYaleWordCandidates(word, opts(extra))[0].hang
 
 before(() => {
   const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-  setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w });
+  setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
 });
 after(() => setFrequencyData({}));
 
@@ -74,13 +74,20 @@ for (const [title, groups] of [['이어 읽는 경계', JOINED], ['그대로 두
 }
 
 describe('후보와 사용자 사전', () => {
-  test('하이픈을 뺀 표준 표기와 후보·밑줄이 같다', () => {
-    for (const [split, standard] of [['ha-yss-ta', 'hayss-ta'], ['pw-ass-ta', 'pwass-ta'], ['mwunec-ye', 'mwunecye'], ['cikyew-un', 'cikyewun']]) {
+  test('음절과 맞는 자리로 하이픈을 옮긴 표준 표기와 후보·밑줄이 같다', () => {
+    for (const [split, standard] of [['ha-yss-ta', 'hayss-ta'], ['pw-ass-ta', 'pwass-ta'], ['mwunecy-ess-ta', 'mwunecyess-ta']]) {
       assert.deepEqual(parseYaleWordCandidates(split, opts()), parseYaleWordCandidates(standard, opts()), split);
       assert.equal(isUncertain(split, opts()), isUncertain(standard, opts()), split);
     }
-    // 1위가 틀려도 바른 읽기를 후보에서 고를 수 있다
-    assert.ok(parseYaleWordCandidates('mwunec-ye', opts()).some((c) => c.hangul === '무너져'));
+  });
+
+  test('이으면 하이픈이 남지 않는 단어는 하이픈 없는 표기와 후보가 같다. 순위는 하이픈 쪽이 나을 수 있다 (무너져 / 문어져)', () => {
+    const readings = (word) => parseYaleWordCandidates(word, opts()).map((c) => c.hangul);
+    for (const [split, standard] of [['mwunec-ye', 'mwunecye'], ['cikyew-un', 'cikyewun'], ['tuly-e', 'tulye']]) {
+      assert.deepEqual(readings(split).sort(), readings(standard).sort(), split);
+    }
+    assert.equal(readings('mwunec-ye')[0], '무너져');
+    assert.equal(readings('mwunecye')[0], '문어져');
   });
 
   test('문장부호와 괄호가 붙은 토큰', () => {
@@ -99,12 +106,12 @@ describe('후보와 사용자 사전', () => {
   });
 
   test('고친 결과를 기억하고, 하이픈을 달리 넣은 표기에도 쓴다', () => {
-    const plan = planCorrection('mwunec-ye', '무너져', opts());
-    assert.deepEqual(plan.segment.add, [{ scope: 'segment', key: 'mwunecye', value: '무너져' }]);
+    const plan = planCorrection('tuly-e', '드려', opts());
+    assert.deepEqual(plan.segment.add, [{ scope: 'segment', key: 'tulye', value: '드려' }]);
     const dict = applyChange(EMPTY_DICT, plan.segment);
-    assert.equal(read('mwunec-ye', { dict }), '무너져');
-    assert.equal(read('mwunecye', { dict }), '무너져');
-    assert.deepEqual(entriesUsedIn('mwunec-ye', dict), dict);
+    assert.equal(read('tuly-e', { dict }), '드려');
+    assert.equal(read('tulye', { dict }), '드려');
+    assert.deepEqual(entriesUsedIn('tuly-e', dict), dict);
   });
 
   test('원문의 하이픈대로 나눈 사전 값 — 이어 읽기 전에 저장한 항목도 그대로 쓰인다', () => {

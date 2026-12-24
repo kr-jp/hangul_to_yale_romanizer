@@ -18,7 +18,7 @@ const plain = (text, { direction = 'y2h', numbered = false, overrides = new Map(
 describe('Plain 출력 — 줄·공백 보존', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
   });
   after(() => setFrequencyData({}));
 

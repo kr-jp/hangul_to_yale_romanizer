@@ -41,7 +41,7 @@ describe('어말 마침표 (빈도 데이터 주입 — 빔서치)', () => {
     const data = JSON.parse(
       readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'),
     );
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
   });
 
   after(() => {
