@@ -90,6 +90,10 @@ npm run lint
 
 GitHub へのプッシュとプルリクエストでは、リント・型チェック・テスト・ビルド・ブラウザテスト（Chromium・Firefox・WebKit）を GitHub Actions（`.github/workflows/ci.yml`）で自動的に確認します。
 
+### バージョン
+
+同じ入力でも変換結果が変わるときは1番目の数字、機能が増えたときは2番目、それ以外の修正では3番目を上げます。`package.json`、`package-lock.json`、`CITATION.cff`（日付も）、「[引用](#引用)」の例を一緒に直してください。ずれていると `npm test` が失敗します。
+
 ---
 
 ## グロス・訳の編集
@@ -359,6 +363,28 @@ GitHub・Notion・Obsidian にそのまま貼り付け可能な表形式。例�
 <p align="center">
   <img src="assets/screenshots/screencapture.png" alt="Hangul ↔ Yale Romanizer スクリーンショット">
 </p>
+
+---
+
+## 引用
+
+論文などでこのツールを使ったことを示すときは、バージョンも書いてください。同じ入力でも、バージョンによって変換結果が違うことがあります。使っているバージョンは、アプリの一番下に表示されます。
+
+> Seo, M. (2026). *Hangul ↔ Yale Romanizer* (Version 2.0.0) [Computer software]. https://github.com/kr-jp/hangul_to_yale_romanizer
+
+```bibtex
+@misc{seo2026hangulyale,
+  author = {Seo, Mincheol},
+  title  = {{Hangul} $\leftrightarrow$ {Yale} {Romanizer}},
+  year   = {2026},
+  note   = {Version 2.0.0 [Computer software]},
+  url    = {https://github.com/kr-jp/hangul_to_yale_romanizer}
+}
+```
+
+GitHub のページの「Cite this repository」からもコピーできます。ただし、そこの BibTeX は題名に「↔」がそのまま入っていて LaTeX ではエラーになるので、LaTeX では上のものを使ってください。
+
+両唇音の後の ㅜ を `u` と `wu` のどちらで書いたかなど、結果を左右する設定も本文に書いておくと、同じ結果を再現できます。
 
 ---
 

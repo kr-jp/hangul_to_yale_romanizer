@@ -1,4 +1,6 @@
 // 푸터 — 두 언어 모두 영어로 적는다. 라이선스 표기: 코드 MIT / 빈도 데이터 CC BY-SA 4.0(위키백과·FrequencyWords) / 서드파티 고지
+import { version } from '../../package.json';
+
 const linkClass =
   'rounded-sm underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
@@ -20,6 +22,15 @@ export default function Footer() {
             className={linkClass}
           >
             MIT License
+          </a>
+          {` · Version ${version} · `}
+          <a
+            href="https://github.com/kr-jp/hangul_to_yale_romanizer#引用"
+            target="_blank"
+            rel="noopener"
+            className={linkClass}
+          >
+            How to cite
           </a>
         </p>
         <p>

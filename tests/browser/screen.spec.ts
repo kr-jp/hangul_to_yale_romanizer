@@ -1,4 +1,5 @@
 // 화면 — 언어, 밝기, 휴대전화
+import pkg from '../../package.json' with { type: 'json' };
 import { expect, ko, t, test } from './app.ts';
 
 test('화면 언어와 어두운 화면은 새로고침한 뒤에도 그대로다', async ({ app, page }) => {
@@ -51,6 +52,11 @@ test('고른 형식에서 쓰이지 않는 스위치는 까닭을 알리고, 눌
   await app.choice('Plain').click();
   await expect(tabs).toBeEnabled();
   await expect(app.output).toHaveValue('(1) mul');
+});
+
+test('화면 맨 아래에 논문에 적을 버전이 보인다', async ({ app, page }) => {
+  await app.open();
+  await expect(page.getByRole('contentinfo')).toContainText(`Version ${pkg.version} · How to cite`);
 });
 
 test('화면에 다른 언어의 글자가 섞이지 않는다', async ({ app }) => {
