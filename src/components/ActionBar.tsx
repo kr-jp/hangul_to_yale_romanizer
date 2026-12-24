@@ -1,5 +1,4 @@
 // 내보내기 바 — 무엇을 내보낼지: 형식 세그먼트 + 출력 스위치(예문 번호·탭 구분) / 동작(URL 공유·백업 | 다운로드·복사)
-// Stage 3에서는 복사·형식 칩만 동작. 다운로드/백업/공유 핸들러는 Stage 4C에서 구현 (설계 문서 §1, §7)
 import { CopyIcon } from 'lucide-react';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
@@ -9,8 +8,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { useI18n } from '@/hooks/useI18n';
 import type { OutputFormat } from '@/lib/types';
 
-// 형식 칩 라벨 하드코딩 유지 (설계 문서 §6)
-// Gloss(TSV) 칩은 사용자 결정(2026-06-12)으로 제거 — グロス編集 ON이면 Plain 등에 글로스 행이
+// 형식 이름은 두 언어에서 같다.
+// Gloss(TSV) 칩은 2026-06-12에 뺐다 — グロス編集 ON이면 Plain 등에 글로스 행이
 // 자동 포함되고, 복사 시 탭 치환이 TSV를 대체하므로 중복 기능. 내부 'gloss' 형식은 lib에 유지
 const FORMAT_ITEMS: ReadonlyArray<{ value: OutputFormat; label: string }> = [
   { value: 'plain', label: 'Plain' },
@@ -53,7 +52,7 @@ export default function ActionBar({
           type="single"
           value={format}
           onValueChange={(v) => {
-            // 활성 칩 재클릭(빈 value)·동일 형식은 무시 (원본 dom.js와 동일)
+            // 활성 칩 재클릭(빈 value)·동일 형식은 무시
             if (FORMAT_ITEMS.some((f) => f.value === v) && v !== format) {
               onFormatChange(v as OutputFormat);
             }

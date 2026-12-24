@@ -1,4 +1,4 @@
-// 출력 생성 파이프라인 — src/ui/dom.js 88–150행의 순수 로직 이식 (설계 문서 §4.1)
+// 출력 생성 파이프라인 — 입력과 설정으로 출력 텍스트를 만드는 순수 함수들
 import { convert } from '../converter/h2y.js';
 import { parseYaleWordCandidates } from '../converter/y2h.js';
 import { formatPlain, formatLeipzigTSV, formatLatex, formatMarkdown } from '../converter/format.js';
@@ -79,7 +79,7 @@ function numberLines(text: string, first: number): string {
     .join('\n');
 }
 
-// 공유·백업용 글로스 캡처 필터 (§2.5) — 현재 입력 줄에 존재하고 내용이 있는 항목만
+// 공유·백업용 글로스 캡처 필터 — 현재 입력 줄에 존재하고 내용이 있는 항목만
 export function collectShareGlosses(
   lines: string[],
   glosses: ReadonlyMap<string, string[]>,
@@ -107,7 +107,7 @@ export function collectShareTranslations(
   );
 }
 
-// 출력에 더하는 글로스와 번역. enabled = 출력 게이트, 두 Map의 키는 줄 텍스트(trim) (§2.2)
+// 출력에 더하는 글로스와 번역. enabled = 출력 게이트, 두 Map의 키는 줄 텍스트(trim)
 export interface GlossLayer {
   enabled: boolean;
   map: ReadonlyMap<string, string[]>;
@@ -155,7 +155,7 @@ export function buildFormattedOutput(
 ): string {
   if (!text || !text.trim()) return '';
   const src = normalizeInput(text, direction);
-  // 글로스 분기 (§2.4) — off·빈 글로스와 번역이면 아래 기존 경로가 그대로 실행됨 (바이트 동일)
+  // 글로스 분기 — off·빈 글로스와 번역이면 아래 경로가 그대로 실행됨 (바이트 동일)
   const glossed = buildGlossedExamples(src, opts, direction, overrides, gloss);
   if (glossed) return formatGlossedOutput(glossed, format, { numbered });
   if (format === 'plain' || !format) {

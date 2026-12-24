@@ -1,4 +1,4 @@
-// 공용 타입 (설계 문서 §0)
+// 공용 타입
 
 export type Direction = 'h2y' | 'y2h';
 export type OutputFormat = 'plain' | 'gloss' | 'latex' | 'markdown';
@@ -94,7 +94,7 @@ export interface YaleCandidate {
   dict?: boolean;
 }
 
-// 공유 URL(#s=, 예전 링크는 ?s=)의 JSON shape — 키명 1글자 그대로 유지 (§3)
+// 공유 URL(#s=, 예전 링크는 ?s=)의 JSON shape — 이미 공유된 링크가 열려야 하므로 키 이름을 바꾸지 않는다
 // ge/g/t/ns는 나중에 더한 선택 키 — 부재 시 off/빈 Map/1 (기존 URL 완전 호환)
 export interface ShareState {
   d: Direction;

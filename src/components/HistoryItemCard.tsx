@@ -1,4 +1,4 @@
-// 히스토리 항목 — dom.js renderHistory의 항목 렌더 이식 (설계 문서 §4.8). 카드가 아니라 괘선으로 나뉜 행
+// 히스토리 항목 — 카드가 아니라 괘선으로 나뉜 행
 // 본문 → 메타 한 줄(방향 · 시각 · 기본값과 다른 표기 설정 · 글로스·번역 유무) → 태그 + 동작
 import { useMemo, useState } from 'react';
 import { ArrowRight, Pin, Trash2, X } from 'lucide-react';

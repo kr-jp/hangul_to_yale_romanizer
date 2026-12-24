@@ -1,4 +1,4 @@
-// 변환 방향 세그먼트 — 라벨 하드코딩 유지 (설계 문서 §6), 활성 버튼 재클릭(빈 value)은 무시
+// 변환 방향 세그먼트 — 라벨은 두 언어에서 같다. 활성 버튼 재클릭(빈 value)은 무시
 import { ArrowRightIcon } from 'lucide-react';
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group';
 import { useI18n } from '@/hooks/useI18n';

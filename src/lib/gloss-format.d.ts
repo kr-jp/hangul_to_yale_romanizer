@@ -1,4 +1,4 @@
-// gloss-format.js 타입 경계 선언 (설계 문서 §2.3 — converter 패턴과 동일)
+// gloss-format.js의 타입
 import type { Example, OutputFormat } from './types';
 
 export interface GlossedExample extends Example {

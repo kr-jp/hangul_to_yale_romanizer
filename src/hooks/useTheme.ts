@@ -1,4 +1,4 @@
-// 테마 훅 — <html>의 .dark 클래스 토글, yaleThemeV1 저장 (설계 문서 §2.1, §8-10)
+// 테마 훅 — <html>의 .dark 클래스 토글, yaleThemeV1 저장
 // index.html의 FOUC 방지 스크립트(yaleThemeV1 → .dark)와 정합: 같은 키·같은 클래스
 import { useCallback, useEffect, useState } from 'react';
 import { readTheme, writeTheme } from '@/lib/storage';

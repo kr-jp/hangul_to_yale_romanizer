@@ -1,4 +1,4 @@
-// 파일 다운로드·백업 JSON 생성 — 원본 dom.js의 downloadResult/downloadBackup 이식 (설계 문서 §4.5–4.6)
+// 파일 다운로드·백업 JSON 생성
 import type { ConvertOpts, Direction, OutputFormat } from './types';
 
 export const FORMAT_FILE_INFO: Record<OutputFormat, { ext: string; mime: string }> = {
@@ -13,7 +13,7 @@ export function timestamp(): string {
   return new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 }
 
-// Blob → 임시 <a download> 클릭 → 1초 후 revokeObjectURL (원본과 동일)
+// Blob → 임시 <a download> 클릭 → 1초 후 revokeObjectURL
 export function downloadText(text: string, filename: string, mime: string): void {
   const blob = new Blob([text], { type: `${mime};charset=utf-8` });
   const url = URL.createObjectURL(blob);
@@ -46,9 +46,8 @@ export interface BackupArgs {
   shareUrl: string;
 }
 
-// 백업 JSON 객체 생성 — 키 순서는 §4.6 사양 그대로 (JSON.stringify가 삽입 순서를 보존)
-// Stage 5: glossEnabled/glosses는 additive — 기존 키 순서 불변, version 1 유지 (§2.5)
-// 2026-10: keepHyphens·userDictionary도 additive (options 끝, glosses 뒤에 추가). 2026-12: exampleNumberStart·translations도
+// 백업 JSON 객체 생성 — 키의 순서를 지킨다 (JSON.stringify가 삽입 순서를 보존).
+// 나중에 생긴 키(글로스, 하이픈 표시, 사용자 사전, 시작 번호, 번역)는 더하기만 했으므로 version은 그대로 1이다
 export function buildBackup(args: BackupArgs) {
   return {
     version: 1,

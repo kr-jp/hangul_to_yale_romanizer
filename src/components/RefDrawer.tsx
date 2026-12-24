@@ -1,4 +1,4 @@
-// 자모 대조표 드로어 — dom.js buildRefTable의 1:1 이식 (설계 문서 §4.9). 표 내용은 useMemo 1회 생성
+// 자모 대조표 드로어 — 변환 엔진의 대응표(converter/hangul.js)로 만든다
 import { useMemo } from 'react';
 import { CHOSEONG, JUNGSEONG, JONGSEONG, J2Y, DOUBLE_CODA_SPLIT } from '@/converter/hangul.js';
 import { useI18n, type MessageKey } from '@/hooks/useI18n';
@@ -9,7 +9,7 @@ export interface RefDrawerProps {
   onOpenChange(o: boolean): void;
 }
 
-// JSON 리터럴 타입에는 인덱스 시그니처가 없으므로 경계에서 Record 뷰로 감싼다 (원본 수정 금지)
+// JSON 리터럴 타입에는 인덱스 시그니처가 없으므로 경계에서 Record 뷰로 감싼다
 const j2y: Record<string, string> = J2Y;
 const doubleCodaSplit: Record<string, string> = DOUBLE_CODA_SPLIT;
 

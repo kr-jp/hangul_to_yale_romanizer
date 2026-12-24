@@ -1,7 +1,7 @@
-// 인터리니어 블록 — 윗줄 원문 토큰, 아랫줄 변환 (설계 문서 §4.4)
+// 인터리니어 블록 — 윗줄 원문 토큰, 아랫줄 변환
 // 행 클릭 = formatSingleGlossedExample 결과 복사(Plain + タブ区切り ON이면 표(TSV) — lib/clipboard exampleClipboardText).
 // y2h 아랫줄 어절은 WordPopover로 후보 선택·직접 입력(사용자 사전) — 클릭이 행 복사로 버블되지 않게 차단.
-// 글로스 모드(Stage 5 §2.1): 어절-컬럼 레이아웃 + 어절별 글로스 input, 그 아래에 번역 input. off면 현행 2행 그대로.
+// 글로스 모드: 어절-컬럼 레이아웃 + 어절별 글로스 input, 그 아래에 번역 input. 끄면 2행.
 import { Fragment, useRef, type MouseEvent } from 'react';
 import { CopyIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -134,7 +134,7 @@ export default function InterlinearBlock({
   };
 
   if (glossEnabled) {
-    // 어절-컬럼 레이아웃 — flex-wrap으로 어절 컬럼이 통째로 줄바꿈 (§2.1)
+    // 어절-컬럼 레이아웃 — flex-wrap으로 어절 컬럼이 통째로 줄바꿈
     return (
       <div onMouseDown={handleRowPress} onClick={handleRowClick} className={rowClass}>
         <div className="min-w-0 flex-1">
@@ -143,7 +143,7 @@ export default function InterlinearBlock({
               const value = gloss[i] ?? '';
               return (
                 <div key={i} className="inline-flex flex-col items-start gap-1">
-                  {/* H1 폰트 분리는 2행 레이아웃과 동일 — 윗줄: h2y=sans / y2h=mono */}
+                  {/* 폰트 분리는 2행 레이아웃과 동일 — 윗줄: h2y=sans / y2h=mono */}
                   <span className={cn('text-md text-foreground', candidatesByWord ? 'font-mono' : 'font-sans')}>
                     {tk}
                   </span>
@@ -153,7 +153,7 @@ export default function InterlinearBlock({
                   <input
                     value={value}
                     onChange={(e) => onGlossChange(i, e.target.value)}
-                    // 입력 클릭이 행 복사로 버블되면 안 됨 (CandidateWord와 동일 규칙)
+                    // 입력 클릭이 행 복사로 버블되면 안 됨 (WordPopover와 동일 규칙)
                     onClick={(e) => e.stopPropagation()}
                     placeholder={t('glossPlaceholder')}
                     aria-label={`${t('glossPlaceholder')}: ${tk}`}
@@ -189,7 +189,7 @@ export default function InterlinearBlock({
 
   return (
     <div onMouseDown={handleRowPress} onClick={handleRowClick} className={rowClass}>
-      {/* H1: 줄별 언어에 맞춰 폰트 분리 — 윗줄(원문): h2y=한글 sans / y2h=Yale mono, 아랫줄은 반대.
+      {/* 줄별 언어에 맞춰 폰트 분리 — 윗줄(원문): h2y=한글 sans / y2h=Yale mono, 아랫줄은 반대.
           두 줄 모두 자료라 같은 크기·같은 글자색 — 구분은 글꼴과 줄 위치로 */}
       <div className="min-w-0 flex-1">
         <div className={cn('whitespace-pre-wrap text-md text-foreground', candidatesByWord ? 'font-mono' : 'font-sans')}>
