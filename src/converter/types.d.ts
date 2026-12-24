@@ -19,6 +19,7 @@ declare module '*/converter/y2h.js' {
     syllable?: object | null;
     bigram?: object | null;
     word?: object | null;
+    piece?: object | null;
   }): void;
 }
 

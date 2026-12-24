@@ -12,11 +12,11 @@ const gap = (word) => {
 };
 
 describe('틀리기 쉬운 어절', () => {
-  before(() => setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w }));
+  before(() => setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h }));
   after(() => setFrequencyData({}));
 
-  test('1·2위 후보의 점수 차가 작으면 붙는다 — 여러/열어, 적이/저기, 전역에/저녁에, 앞은/아픈', () => {
-    for (const word of ['yele', 'ceki', 'cenyek-ey', 'aphu-n']) assert.equal(isUncertain(word), true, word);
+  test('1·2위 후보의 점수 차가 작으면 붙는다 — 여러/열어, 적이/저기, 전역에/저녁에, 미나는/민아는', () => {
+    for (const word of ['yele', 'ceki', 'cenyek-ey', 'Mina-nun']) assert.equal(isUncertain(word), true, word);
   });
 
   test('1위가 뚜렷하면 붙지 않는다. 눌렀을 때의 후보는 그대로 나온다', () => {
@@ -26,11 +26,16 @@ describe('틀리기 쉬운 어절', () => {
     }
   });
 
-  test('점수 차가 작아도 1위만 단어 목록에 있으면 붙지 않는다 — 드라마/들아마, 많이/만히, 있어요/있에오', () => {
-    for (const word of ['tulama', 'manhi', 'iss-eyo']) {
+  test('하이픈이 없으면, 점수 차가 작아도 1위만 단어 목록에 있을 때는 붙지 않는다 — 드라마/들아마, 많이/만히', () => {
+    for (const word of ['tulama', 'manhi']) {
       assert.ok(gap(word) < 3, word);
       assert.equal(isUncertain(word), false, word);
     }
+  });
+
+  test('하이픈이 있으면 조각의 목록으로 정한다 — 한쪽만 쓰이면 붙지 않고(아픈, 많고), 둘 다 쓰이면 붙는다(노리는/놀이는)', () => {
+    for (const word of ['aphu-n', 'manh-ko', 'tulama-lul', 'iss-eyo', 'cwuki-ko', 'cwuki-ka']) assert.equal(isUncertain(word), false, word);
+    for (const word of ['noli-nun', 'tuli-ess-ta', 'cenyek-un']) assert.equal(isUncertain(word), true, word);
   });
 
   test("문장부호가 붙거나 '-'를 남기게 해도 같다", () => {
@@ -48,9 +53,9 @@ describe('틀리기 쉬운 어절', () => {
   });
 
   test('사용자 사전으로 고친 어절은 다시 묻지 않는다', () => {
-    const dict = { segment: new Map([['mali', '마리']]), whole: new Map([['ceki', '저기']]) };
-    assert.equal(isUncertain('Mali-nun'), true);
-    assert.equal(isUncertain('Mali-nun', { dict }), false);
+    const dict = { segment: new Map([['mina', '민아']]), whole: new Map([['ceki', '저기']]) };
+    assert.equal(isUncertain('Mina-nun'), true);
+    assert.equal(isUncertain('Mina-nun', { dict }), false);
     assert.equal(isUncertain('ceki', { dict }), false);
   });
 });

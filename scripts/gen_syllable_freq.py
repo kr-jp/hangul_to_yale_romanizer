@@ -18,6 +18,7 @@ Yale→ハングル変換（ビームサーチ）で使う音節頻度データ 
   python3 scripts/gen_syllable_freq.py [--wiki kowikitext_20200920.train.zip] [--subs ko_full.txt] [-o 出力パス]
   ファイルを指定しなければダウンロードする（ウィキは約 490MB、~/.cache/hangul-yale-freq に保存）。
   同じ入力からは常に同じファイルができる（集計順・同順位の並びも入力順で決まる）。
+  このファイルに h（ハイフンの隣で最初に読む単位）はまだない。続けて gen_piece_counts.py と gen_hyphen_pieces.mjs を実行する。
 """
 
 import argparse

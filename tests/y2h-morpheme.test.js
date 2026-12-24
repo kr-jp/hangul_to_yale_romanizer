@@ -257,7 +257,7 @@ describe('keepHyphens 옵션', () => {
 describe('하이픈·마침표가 든 어절의 후보 (빈도 데이터 주입)', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
   });
   after(() => setFrequencyData({}));
 

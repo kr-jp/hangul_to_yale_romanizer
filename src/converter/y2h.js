@@ -1,6 +1,8 @@
 // Yale 로마자 → 한글 역변환
 // 그래프 기반 음절 분할 + 빔서치 DP. 빈도 데이터가 없으면 탐욕 파서로 폴백
 import mappings from '../data/mappings.json' with { type: 'json' };
+import following from '../data/following.json' with { type: 'json' };
+import { convert } from './h2y.js';
 import {
   CHOSEONG, JUNGSEONG, JONGSEONG,
   SBase, NCount, TCount,
@@ -30,6 +32,7 @@ const ALL_CODAS = new Set([...YALE_CODAS, ...Object.keys(YALE_DOUBLE_CODA)]);
 let syllableFreq = null;
 let bigramFreq = null;
 let wordFreq = null;
+let pieceMasks = null; // 하이픈 옆에서 먼저 읽을 조각 → 자리의 비트 (Map, 아래 "하이픈 옆 조각")
 
 // run 단위 후보 캐시 — 같은 어절의 반복·타이핑 중 재계산을 피한다 (대량 입력 성능).
 // 결과가 빈도 데이터·옵션에 따라 달라지므로 키에 옵션을 넣고, 데이터 주입 시 비운다.
@@ -48,11 +51,14 @@ function cacheFor(dict) {
   return cache;
 }
 
-// UI 레이어가 fetch 후 호출. {syllable, bigram, word} 형태로 주입
-export function setFrequencyData({ syllable = null, bigram = null, word = null } = {}) {
+// UI 레이어가 fetch 후 호출. {syllable, bigram, word, piece} 형태로 주입. piece는 { 자리의 비트: '조각 조각 …' }
+export function setFrequencyData({ syllable = null, bigram = null, word = null, piece = null } = {}) {
   syllableFreq = syllable;
   bigramFreq = bigram;
   wordFreq = word;
+  pieceMasks = piece && new Map(Object.entries(piece).flatMap(
+    ([mask, list]) => list.split(' ').map((p) => [p, Number(mask)]),
+  ));
   runCache.clear();
   dictCaches = new WeakMap();
 }
@@ -65,7 +71,7 @@ const BEAM_K = 5;
 const W_WORD_2 = 1.5;
 const W_WORD_3 = 3.5;
 // 1·2위 후보의 점수 차가 이보다 작으면 틀리기 쉬운 어절로 본다 (isUncertain). 위의 가중치나 빈도 데이터를 바꾸면 다시 잰다
-const UNCERTAIN_GAP = 4;
+export const UNCERTAIN_GAP = 4;
 
 // 최장 일치로 토큰 추출
 function matchYaleToken(str, pos, tokenSet) {
@@ -291,16 +297,15 @@ export function parseYaleWordCandidates(word, opts = {}, k = 5) {
   return candidates.map((c) => ({ ...c, hangul: prefix + c.hangul + suffix }));
 }
 
-// 틀리기 쉬운 어절인가 — 나란히 보기의 점선 밑줄. 1·2위 후보의 점수 차가 작으면 그렇다고 본다.
-// 단 1위만 단어 목록에 있으면(드라마 / 들아마) 아니다. 후보가 둘 이상인 어절은 전체의 절반이 넘어(하이픈이 없으면
-// 72~77%) 그것만으로는 표시가 뜻을 잃는다. 이 기준은 어절의 4~13%에 붙고 틀린 어절의 80~87%를 잡는다 (data/README.md)
-// 목록은 어절 전체로만 본다. '-'로 나뉜 부분끼리 견주면 tulama-lul에는 안 붙지만, 어간이 목록에 없는
-// ile-ha-n(이러한)·cwuki-ko(죽이고)의 오류를 놓친다 (잡는 비율이 하이픈이 있을 때 66~70%로 떨어진다)
+// 틀리기 쉬운 어절인가 — 나란히 보기의 점선 밑줄. 1·2위 후보의 점수 차가 작으면 그렇다고 본다. 후보가 둘 이상인 어절은
+// 전체의 절반이 넘어(하이픈이 없으면 72~77%) 그것만으로는 표시가 뜻을 잃는다. 얼마나 붙고 얼마나 잡는지는 data/README.md
+// - 하이픈이 없으면, 1위만 단어 목록에 있는 어절(드라마 / 들아마)은 뺀다
+// - 하이픈이 있으면, 근거가 뚜렷한 조각은 점수 차를 미리 벌려 두었으므로(preferListed) 단어 목록은 보지 않는다.
+//   단어 목록으로 빼면 둘 다 쓰이는 표기(noli-nun 노리는 / 놀이는)의 오류를 놓친다
 export function isUncertain(word, opts = {}) {
-  // '-'를 남긴 결과(가-ㅆ-다)는 단어 목록과 견줄 수 없으므로 이어 쓴 결과로 본다
-  const [first, second] = parseYaleWordCandidates(word, { ...opts, keepHyphens: false }, 2);
+  const [first, second] = parseYaleWordCandidates(word, opts, 2);
   if (!second || first.score - second.score >= UNCERTAIN_GAP) return false;
-  return !isListedWord(first.hangul) || isListedWord(second.hangul);
+  return word.includes('-') || !isListedWord(first.hangul) || isListedWord(second.hangul);
 }
 
 function isListedWord(text) {
@@ -348,6 +353,7 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
     const written = core.split(SEPARATORS);
     const pieces = label || forced?.length === (written.length + 1) / 2 ? written : splitCore(core, lead);
     const lastIdx = pieces.length - 1; // 짝수 인덱스 = 구간, 홀수 인덱스 = 경계 기호
+    const hyphenated = run.includes('-');
     if (forced && forced.length !== lastIdx / 2 + 1) {
       result = [{ hangul: lead + wordValue + tail, score: 0, parts: null, dict: true }];
     } else if (!forced && !lead && !tail && da && core === 'e') {
@@ -384,7 +390,7 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
               ? [{ hangul: forcedPart, score: 0, dict: true }]
               : foreign
                 ? [{ hangul: raw, score: 0 }]
-                : segmentCandidates(body, labial);
+                : segmentCandidates(body, labial, pre || !hyphenated ? null : placeAt(pieces, i, tail));
           const hyphenBefore = sep.includes('-');
           const preRaw = pre ? raw.slice(0, pre.length) : '';
           const preJamo = pre && preRaw === pre && !(i === 0 && db)
@@ -449,10 +455,45 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
   return result;
 }
 
-// 모음을 포함한 구간의 후보 (빈도 데이터가 있으면 빔서치 top-K, 없으면 탐욕 파서 1개)
-function segmentCandidates(seg, labial) {
-  if (syllableFreq && bigramFreq) return disambiguateSegment(seg, labial, true);
-  return [{ hangul: parseYaleWordGreedy(seg, { labial }), score: 0 }];
+// 모음을 포함한 구간의 후보 (빈도 데이터가 있으면 빔서치 top-K, 없으면 탐욕 파서 1개). place = 하이픈 옆 조각이면 그 자리
+function segmentCandidates(seg, labial, place) {
+  if (!syllableFreq || !bigramFreq) return [{ hangul: parseYaleWordGreedy(seg, { labial }), score: 0 }];
+  const cands = disambiguateSegment(seg, labial, true);
+  return place === null || !pieceMasks ? cands : preferListed(cands, place);
+}
+
+// ===== 하이픈 옆 조각 =====
+// 음절과 단어의 빈도는 어절에서 센 것이라, 혼자 쓰이지 않는 어간(아프-, 무너지-)이나 어절 끝에 오지 않는 꼴이 밀린다.
+// 그래서 형태소로 나누어 세면 다른 읽기보다 훨씬 흔한 조각을 목록으로 두고(빈도 데이터의 h, data/README.md) 맨 앞에 놓는다.
+// 같은 철자라도 바로 뒤에 무엇이 오느냐로 읽기가 갈리므로 목록은 자리마다 따로다 — cwuki-ka 주기가 / cwuki-ko 죽이고
+export const PLACES = ['other', 'end', 'coda', 'past', ...Object.keys(following)]; // 목록의 비트 순서
+const [OTHER, END, CODA, PAST] = PLACES.keys();
+// 뒤따르는 구간 → 자리. 'ka-'처럼 적은 것은 그 뒤에 더 이어질 때만 해당한다 (sala-ka-ss-ta 살아갔다 / sala-ka 사라가)
+const PLACE_OF = new Map(Object.entries(following).flatMap(([name, words]) => words.split(' ').flatMap(
+  (word) => [true, false].map((labial) => [convert(word, { labial }), PLACES.indexOf(name)]),
+)));
+
+// 구간 pieces[i]의 자리. 양쪽이 하이픈이나 어절의 끝이 아니면 조각이 아니므로 null ('.'은 음절 경계 — han.kwuk-e)
+function placeAt(pieces, i, tail) {
+  const isEdge = (sep) => sep === undefined || sep === '-';
+  if (!isEdge(pieces[i - 1]) || !isEdge(pieces[i + 1])) return null;
+  const next = pieces[i + 2]?.toLowerCase();
+  const more = i + 3 < pieces.length || tail.includes('-');
+  if (next === undefined) return more ? OTHER : END; // 인용형 mek-은 뒤에 올 것을 알 수 없다
+  if (!/[aeiou]/.test(next) || leadingCoda(next)) return next.startsWith('ss') ? PAST : CODA;
+  return (more ? PLACE_OF.get(`${next}-`) : undefined) ?? PLACE_OF.get(next) ?? OTHER;
+}
+
+// 목록에 있는 후보를 맨 앞으로 옮긴다. 위쪽 비트까지 있으면(다른 읽기가 거의 쓰이지 않는 조각) 점선 밑줄(isUncertain)이
+// 붙지 않을 만큼 점수를 벌린다
+function preferListed(cands, place) {
+  const first = 1 << place;
+  const sure = first << PLACES.length;
+  const i = cands.findIndex((c) => pieceMasks.get(c.hangul) & (first | sure));
+  if (i < 0 || cands.length < 2) return cands;
+  const rest = cands.filter((_, j) => j !== i);
+  const gap = pieceMasks.get(cands[i].hangul) & sure ? UNCERTAIN_GAP + 1 : 0.01;
+  return [{ ...cands[i], score: Math.max(cands[i].score, rest[0].score + gap) }, ...rest];
 }
 
 // 점수 내림차순(안정 정렬) + 같은 문자열 중복 제거 + 상위 BEAM_K
