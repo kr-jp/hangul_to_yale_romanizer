@@ -24,11 +24,11 @@ export function isHangulSyllable(ch) {
   return code >= SBase && code < (SBase + SCount);
 }
 
-// 한글 → 자모(호환 자모) 분해. 초성 ㅇ은 제거(Yale 표기상 묵음)
+// 한글 → 자모(호환 자모) 분해. 초성 ㅇ은 제거(Yale 표기상 묵음). 겹받침은 낱자로 쓴 것도 둘로 나눈다 (닭 → ㄷㅏㄹㄱ, ㄺ → ㄹㄱ)
 export function toJamo(text) {
   const out = [];
   for (const ch of text) {
-    if (!isHangulSyllable(ch)) { out.push(ch); continue; }
+    if (!isHangulSyllable(ch)) { out.push(DOUBLE_CODA_SPLIT[ch] ?? ch); continue; }
     const SIndex = ch.codePointAt(0) - SBase;
     const LIndex = Math.floor(SIndex / NCount);
     const VIndex = Math.floor((SIndex % NCount) / TCount);

@@ -9,7 +9,7 @@
 import { analyzeToken, parseYaleWordCandidates, yaleRunsIn } from '../converter/y2h.js';
 import { convert as hangulToYale } from '../converter/h2y.js';
 import {
-  CHOSEONG, JUNGSEONG, JONGSEONG, J2Y, NCount, SBase, TCount, composeHangul, isHangulSyllable,
+  CHOSEONG, JUNGSEONG, JONGSEONG, NCount, SBase, TCount, composeHangul, isHangulSyllable,
 } from '../converter/hangul.js';
 import { normalizeInput } from './input-text.ts';
 import type {
@@ -163,8 +163,8 @@ function alignToSegments(text: string, info: TokenInfo, labial: boolean): string
         unit.coda = JONGSEONG[t];
       }
       units.push(unit);
-    } else if (Object.prototype.hasOwnProperty.call(J2Y, ch)) {
-      units.push({ ch, yale: J2Y[ch] }); // 자모로 쓴 형태소 (ㄴ 등)
+    } else if (/[ㄱ-ㅣ]/.test(ch)) {
+      units.push({ ch, yale: hangulToYale(ch, { labial }) }); // 자모로 쓴 형태소 (ㄴ, ㄺ 등)
     } else if (/[a-zA-Z]/.test(ch)) {
       units.push({ ch, yale: ch.toLowerCase() }); // 원문 그대로 둔 로마자 (John 등)
     } else {

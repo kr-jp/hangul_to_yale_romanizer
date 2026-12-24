@@ -1,6 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { convert, applyLabialRule, joinWithSep, tokenizeYale } from '../src/converter/h2y.js';
+import { composeHangul } from '../src/converter/hangul.js';
 
 describe('convert (한글 → Yale)', () => {
   test('기본 단어', () => {
@@ -42,6 +43,16 @@ describe('convert (한글 → Yale)', () => {
     assert.equal(convert('값'), 'kaps');
     assert.equal(convert('닭'), 'talk');
     assert.equal(convert('앉'), 'anc'); // ㄵ → nc
+  });
+
+  test('낱자로 쓴 겹받침도 음절 속의 겹받침과 같은 표기', () => {
+    const codas = { ㄳ: 'ks', ㄵ: 'nc', ㄶ: 'nh', ㄺ: 'lk', ㄻ: 'lm', ㄼ: 'lp', ㄽ: 'ls', ㄾ: 'lth', ㄿ: 'lph', ㅀ: 'lh', ㅄ: 'ps' };
+    for (const [jamo, yale] of Object.entries(codas)) {
+      assert.equal(convert(jamo), yale);
+      assert.equal(convert(composeHangul('ㄱ', 'ㅏ', jamo)), `ka${yale}`);
+    }
+    assert.equal(convert('ㄺ, ㅄ 탈락'), 'lk, ps thallak');
+    assert.equal(convert('ㄺ', { sep: '·' }), 'l·k');
   });
 
   test('초성 ㅇ 묵음', () => {

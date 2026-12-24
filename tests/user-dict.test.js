@@ -132,6 +132,7 @@ describe('고친 결과 → 사전 규칙 (빈도 데이터 주입)', () => {
     assert.equal(planCorrection('tuli-ess-ta', '드리었다', opts()).kind, 'none'); // 하이픈 없이 같은 값
     assert.equal(planCorrection('ka-ss-ta', '갔다', opts()).kind, 'none'); // 받침으로 붙은 자음도 맞춰 나눔
     assert.equal(planCorrection('John-un', 'John은', opts()).kind, 'none'); // 원문 그대로인 로마자
+    assert.equal(planCorrection('i-lk-ta', '이ㄺ다', opts()).kind, 'none'); // 낱자로 쓴 겹받침
     assert.equal(planCorrection('ka', '가 나', opts()), null); // 공백
     assert.equal(planCorrection('ka', '   ', opts()), null);
     assert.equal(planCorrection('123', '일이삼', opts()), null); // Yale run 없음
