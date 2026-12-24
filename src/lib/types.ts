@@ -6,8 +6,8 @@ export type Lang = 'ja' | 'ko';
 export type Theme = 'light' | 'dark';
 
 // 사용자 사전 (src/lib/user-dict.ts). 형태소 분석 없이 Yale 원문의 표기와 글자 그대로 대조하는 치환 규칙.
-// 키는 소문자 Yale. segment(구간 일치) = '-'·'.'로 나뉜 부분 하나가 키와 같을 때 (더 긴 표기 안에서도),
-// whole(전체 일치) = 표기 본체(Yale 글자와 '-'·'.'의 연속에서 앞뒤 '-'·'.'를 뗀 것) 전체가 키와 같을 때만
+// 키는 소문자 Yale. segment(구간 일치) = '-'·'='·'.'로 나뉜 부분 하나가 키와 같을 때 (더 긴 표기 안에서도),
+// whole(전체 일치) = 표기 본체(Yale 글자와 '-'·'='·'.'의 연속에서 앞뒤 '-'·'.'를 뗀 것) 전체가 키와 같을 때만
 export type DictScope = 'segment' | 'whole';
 export interface UserDict {
   readonly segment: ReadonlyMap<string, string>;
@@ -110,7 +110,7 @@ export interface ShareState {
   ge?: boolean; // glossEnabled. false면 생략
   g?: Record<string, string[]>; // 글로스 (줄 텍스트 → 셀 배열). 비면 생략
   t?: Record<string, string>; // 번역 (줄 텍스트 → 번역). 비면 생략
-  h?: boolean; // keepHyphens (y2h 형태소 경계 '-' 표시). false면 생략
+  h?: boolean; // keepHyphens (y2h 형태소 경계 '-'·'=' 표시). false면 생략
   // 입력에 쓰인 사용자 사전 항목 (s = 구간 일치, w = 전체 일치). 받는 쪽에서는 이번 세션에만 적용. 없으면 생략.
   // 2026-10 초기 링크의 m(구간 일치의 옛 이름)은 sanitizeShareState가 s로 옮긴다
   u?: { s?: Record<string, string>; w?: Record<string, string> };

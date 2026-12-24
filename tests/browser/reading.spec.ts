@@ -97,6 +97,16 @@ test('틀리기 쉬운 단어에만 점선 밑줄이 붙고, 고치면 실선이
   await expect(app.word('민아는')).toHaveCSS('text-decoration-style', 'solid');
 });
 
+test("'='로 나눈 단어도 눌러서 고치고, 경계 기호를 남기면 원문의 기호대로 나온다", async ({ app }) => {
+  await app.choice('Yale → 한글').click();
+  await app.input.fill('Mina=nun haksayng=i-pnita');
+  await expect(app.output).toHaveValue('미나는 학생입니다');
+  await app.fix('미나는', '민아는');
+  await expect(app.output).toHaveValue('민아는 학생입니다');
+  await app.switch(t.labelKeepHyphens).click();
+  await expect(app.output).toHaveValue('민아=는 학생=이-ㅂ니다');
+});
+
 test('후보를 두 번 누르면 바로 바뀌고, Escape로 닫으면 그대로다', async ({ app, page }) => {
   await app.choice('Yale → 한글').click();
   await app.input.fill('mul-i issta');

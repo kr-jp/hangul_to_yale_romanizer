@@ -1,10 +1,10 @@
 // 사용자 사전 — 후보 창에서 고르거나 직접 입력한 변환을 치환 규칙으로 기억해 Yale→한글 변환에 우선 적용한다 (2026-10)
 // 형태소 분석은 하지 않는다. 규칙은 Yale 원문의 표기와 글자 그대로 대조한다:
-//  - segment(구간 일치): '-'·'.'로 나뉜 부분 하나가 키와 같으면 더 긴 표기 안에서도 그 부분을 값으로
+//  - segment(구간 일치): '-'·'='·'.'로 나뉜 부분 하나가 키와 같으면 더 긴 표기 안에서도 그 부분을 값으로
 //    (mali → 마리면 Mali-nun, Mali-ka 모두)
-//  - whole(전체 일치): 표기 본체(공백·기호·숫자 사이의 Yale 글자와 '-'·'.' 연속에서 앞뒤 '-'·'.'를 뗀 것) 전체가
-//    키와 같을 때만 (ki-ka는 'ki-ka.'·'(ki-ka)'에도 적용, 'ki-ka-…'에는 적용 안 함). 값이 구간 수만큼 '-'로 나뉘어 있으면
-//    구간별 값(하이픈 표시·종성 결합은 평소대로), 아니면 값 문자열 그대로
+//  - whole(전체 일치): 표기 본체(공백·기호·숫자 사이의 Yale 글자와 '-'·'='·'.' 연속에서 앞뒤 '-'·'.'를 뗀 것) 전체가
+//    키와 같을 때만 (ki-ka는 'ki-ka.'·'(ki-ka)'에도 적용, 'ki-ka-…'와 'ki=ka'에는 적용 안 함). 값이 구간 수만큼 '-'로 나뉘어
+//    있으면('='도 된다) 구간별 값(하이픈 표시·종성 결합은 평소대로), 아니면 값 문자열 그대로
 // 키는 소문자 Yale. 실제 적용은 엔진(y2h.js rankRun)이 opts.dict로 받아서 한다
 import { analyzeToken, parseYaleWordCandidates, yaleRunsIn } from '../converter/y2h.js';
 import { convert as hangulToYale } from '../converter/h2y.js';
@@ -18,10 +18,10 @@ import type {
 
 export const EMPTY_DICT: UserDict = { segment: new Map(), whole: new Map() };
 
-// 구간 키는 하이픈 없는 한 부분, 전체 키는 본체 그대로(내부 '-'·'.' 허용)
+// 구간 키는 하이픈 없는 한 부분, 전체 키는 본체 그대로(내부 '-'·'='·'.' 허용)
 const KEY_PATTERN: Record<DictScope, RegExp> = {
   segment: /^[a-z]+$/,
-  whole: /^[a-z](?:[a-z.-]*[a-z])?$/,
+  whole: /^[a-z](?:[a-z.=-]*[a-z])?$/,
 };
 export const VALUE_MAX = 60;
 
@@ -212,7 +212,7 @@ export function describeToken(token: string, opts: ConvertOpts): TokenEditInfo |
 }
 
 // 고친 결과(입력 칸의 한글) → 만들 수 있는 사전 변경과 기본 범위. 저장 전에 규칙을 보여 주고 고르게 하기 위함.
-// - 구간별 값: '-'로 나눈 수가 토큰의 구간 수와 같으면 그대로, 하이픈 없이 입력했으면 Yale로 맞춰 나눈다
+// - 구간별 값: '-'('='도 된다)로 나눈 수가 토큰의 구간 수와 같으면 그대로, 하이픈 없이 입력했으면 Yale로 맞춰 나눈다
 // - 구간 일치: 바뀐 부분마다 규칙 하나. 자음만의 부분을 바꿨거나 같은 부분에 다른 값을 주면 고를 수 없다
 // - 전체 일치: 언제나 고를 수 있다 (구간에 맞추지 못한 입력은 그 문자열 그대로)
 // - 기본값: 바뀐 부분이 모두 2음절 이상이거나 원래 변환되지 않던 부분(John 등)이면 구간 일치.
@@ -250,11 +250,11 @@ export function planCorrection(token: string, value: string, opts: ConvertOpts):
   // 고치지 않고 Enter·적용만 눌러도 전체 일치 '아픈'이 구간 일치 aphu → 아프로 바뀌거나 항목이 지워졌다
   if (text === prefillOf(cur, info) || text === coreText(cur, info)) return plan('none');
 
-  const split = text.split('-');
+  const split = text.split(/[-=]/);
   const parts =
     split.length === n && split.every(Boolean)
       ? split
-      : text.includes('-')
+      : split.length > 1
         ? null
         : alignToSegments(text, info, opts.labial);
 

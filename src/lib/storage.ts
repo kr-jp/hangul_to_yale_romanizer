@@ -114,7 +114,7 @@ export function writeTabCopy(on: boolean): void {
   setItem(KEYS.tabCopy, on ? 'on' : 'off');
 }
 
-// y2h 형태소 경계 '-' 표시 — 기본 OFF (Yale을 바로 읽는 것이 주목적이므로 먹었다). 영속화 (2026-10-10)
+// y2h 형태소 경계 '-'·'=' 표시 — 기본 OFF (Yale을 바로 읽는 것이 주목적이므로 먹었다). 영속화 (2026-10-10)
 export function readKeepHyphens(): boolean {
   return getItem(KEYS.keepHyphens) === 'on';
 }
