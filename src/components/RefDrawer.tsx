@@ -1,8 +1,7 @@
-// 자모 참조 드로어 — dom.js buildRefTable의 1:1 이식 (설계 문서 §4.9)
-// 섹션 타이틀은 하드코딩 유지 (§6). 표 내용은 useMemo 1회 생성
+// 자모 대조표 드로어 — dom.js buildRefTable의 1:1 이식 (설계 문서 §4.9). 표 내용은 useMemo 1회 생성
 import { useMemo } from 'react';
 import { CHOSEONG, JUNGSEONG, JONGSEONG, J2Y, DOUBLE_CODA_SPLIT } from '@/converter/hangul.js';
-import { useI18n } from '@/hooks/useI18n';
+import { useI18n, type MessageKey } from '@/hooks/useI18n';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetCloseButton } from './ui/sheet';
 
 export interface RefDrawerProps {
@@ -17,7 +16,7 @@ const doubleCodaSplit: Record<string, string> = DOUBLE_CODA_SPLIT;
 type Entry = [string, string];
 
 interface Section {
-  title: string;
+  title: MessageKey;
   entries: Entry[];
 }
 
@@ -35,9 +34,9 @@ export default function RefDrawer({ open, onOpenChange }: RefDrawerProps) {
       return [j, j2y[j] || '—'];
     });
     return [
-      { title: '초성 (onset)', entries: onsetEntries },
-      { title: '중성 (nucleus)', entries: nucleusEntries },
-      { title: '종성 (coda)', entries: codaEntries },
+      { title: 'refOnset', entries: onsetEntries },
+      { title: 'refNucleus', entries: nucleusEntries },
+      { title: 'refCoda', entries: codaEntries },
     ];
   }, []);
 
@@ -53,7 +52,7 @@ export default function RefDrawer({ open, onOpenChange }: RefDrawerProps) {
             <div key={section.title}>
               {/* refNote(ㅇ 생략)는 초성 소제목 옆 주석 */}
               <div className="mb-2 flex items-baseline gap-2">
-                <div className="text-sm font-semibold">{section.title}</div>
+                <div className="text-sm font-semibold">{t(section.title)}</div>
                 {i === 0 && <p className="text-xs text-muted-foreground">{t('refNote')}</p>}
               </div>
               {/* 괘선 표: 바깥 왼쪽·위 선 + 칸마다 오른쪽·아래 선.

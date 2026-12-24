@@ -191,6 +191,8 @@ export default function IOPanels({
             spellCheck={false}
             className={cn(
               PANE_TEXTAREA,
+              // 안내 문구의 줄바꿈 — 글이 들어오면 풀리므로 자료의 줄바꿈은 그대로다
+              'placeholder-shown:wrap-prose',
               // H1: 한글 텍스트에 mono를 쓰면 공백 폭이 비정상 — 방향별 폰트 분리 (h2y 입력=한글=sans)
               isY2H ? 'font-mono' : 'font-sans',
             )}

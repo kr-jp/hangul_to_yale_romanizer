@@ -1,6 +1,6 @@
 // 히스토리 드로어 — dom.js renderHistory/renderTagFilter의 1:1 이식 (설계 문서 §4.8)
 // 검색어·활성태그는 컴포넌트 로컬 state. Sheet(modal)로 내부 클릭 시 닫힘 버그를 구조적으로 차단
-// '모두 지우기'는 2단계 확인 (한 번 누르면 확인 문구로 바뀌고, 4초 안에 다시 눌러야 삭제)
+// '모두 삭제'는 2단계 확인 (한 번 누르면 확인 문구로 바뀌고, 4초 안에 다시 눌러야 삭제)
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import { useHistory } from '@/hooks/useHistory';
@@ -41,7 +41,7 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
     return true;
   });
 
-  // 모두 지우기: 첫 클릭은 확인 요청, 확인 상태에서 다시 누르면 히스토리 비우기 + 검색어·활성태그 리셋 (§4.8)
+  // 모두 삭제: 첫 클릭은 확인 요청, 확인 상태에서 다시 누르면 히스토리 비우기 + 검색어·활성태그 리셋 (§4.8)
   const handleClear = () => {
     window.clearTimeout(confirmTimer.current);
     if (!confirmClear) {
@@ -57,7 +57,14 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" aria-describedby={undefined}>
+      <SheetContent
+        side="right"
+        aria-describedby={undefined}
+        // 태그를 적다가 누른 Esc는 그 칸만 닫는다
+        onEscapeKeyDown={(e) => {
+          if (e.target instanceof HTMLInputElement && e.target.name === 'tag') e.preventDefault();
+        }}
+      >
         <SheetHeader>
           <SheetTitle>{t('ttlHist')}</SheetTitle>
           <SheetCloseButton aria-label={t('closeHist')} />
@@ -82,7 +89,7 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
                   aria-pressed={tag === activeTag}
                   className={cn(
                     // 구분자 칩과 같은 문법: 선택 = 잉크 선 + 옅은 틴트 (채우지 않는다)
-                    'inline-flex h-8 items-center rounded-md border px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                    'h-8 max-w-full truncate rounded-md border px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                     tag === activeTag
                       ? 'border-primary bg-secondary text-foreground'
                       : 'border-input text-muted-foreground hover:bg-accent hover:text-foreground',

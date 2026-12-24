@@ -28,7 +28,7 @@ function SheetContent({
             'left-0 border-r data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left',
           className,
         )}
-        // 열릴 때 포커스는 패널 자체에 둔다 — 기본값(첫 번째 버튼)이면 히스토리·사전에서 '모두 지우기'에 포커스가 간다
+        // 열릴 때 포커스는 패널 자체에 둔다 — 기본값(첫 번째 버튼)이면 히스토리·사전에서 '모두 삭제'에 포커스가 간다
         onOpenAutoFocus={(e) => {
           returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           e.preventDefault();

@@ -2,15 +2,9 @@
 // 칩은 ToggleGroup 대신 버튼 사용: Radix ToggleGroup은 value=''(∅ 칩)를 비선택과 구분하지 못함
 import { useI18n } from '@/hooks/useI18n';
 import { Input } from './ui/input';
-import { cn } from '@/lib/utils';
+import { cn, displaySep } from '@/lib/utils';
 
 const SEP_CHIPS = ['', ' ', '·', '-', '.', '/'] as const;
-
-function displaySep(c: string): string {
-  if (c === '') return '∅';
-  if (c === ' ') return '␣';
-  return c;
-}
 
 interface SeparatorControlsProps {
   sepChar: string;

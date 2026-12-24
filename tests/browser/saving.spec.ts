@@ -74,6 +74,67 @@ test('변환 기록에서 글로스와 번역까지 복원한다', async ({ app 
   await tab.expectExample();
 });
 
+test('변환 기록에는 기본값과 다른 표기 설정만 적힌다', async ({ app, page }) => {
+  await app.open();
+  await app.input.fill('물');
+  await app.button(t.copyBtn).click();
+  await app.switch(t.labelLabial).click();
+  await app.switch(t.labelSep).click();
+  await app.button('·').click();
+  await app.input.fill('무릎');
+  await app.button(t.copyBtn).click();
+
+  await app.button(t.openHist).click();
+  const history = page.getByRole('dialog');
+  await expect(history.getByRole('button', { name: t.histRestore })).toHaveCount(2);
+  await expect(history.getByText(t.histLabialOff)).toHaveCount(1);
+  await expect(history.getByText(t.histSep.split('{s}')[0])).toHaveText([t.histSep.replace('{s}', '·')]);
+});
+
+test('변환 기록에 태그를 붙여 두고 찾는다', async ({ app, page }) => {
+  await app.open();
+  for (const line of ['나는 밥을 먹었다', '책이 많다']) {
+    await app.input.fill(line);
+    await app.button(t.copyBtn).click();
+  }
+  await app.button(t.openHist).click();
+  const history = page.getByRole('dialog');
+  const addTag = history.getByRole('button', { name: t.histAddTag }).first(); // 맨 위는 마지막 기록
+  const field = history.getByLabel(t.addTagPrompt);
+
+  // Esc는 적던 태그만 버리고 변환 기록은 열어 둔다
+  await addTag.click();
+  await page.keyboard.type('버린 태그');
+  await page.keyboard.press('Escape');
+  await expect(addTag).toBeFocused();
+
+  // 입력기에서 글자를 확정하는 Enter로는 붙지 않는다
+  await page.keyboard.press('Enter');
+  const ime = await page.context().newCDPSession(page);
+  await ime.send('Input.imeSetComposition', { text: 'ろんぶん', selectionStart: 4, selectionEnd: 4 });
+  await ime.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229 });
+  await ime.send('Input.insertText', { text: '論文' });
+  await expect(field).toHaveValue('論文');
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveCount(0);
+
+  // 다른 곳을 눌러도 적던 태그가 붙는다
+  await addTag.click();
+  await page.keyboard.type('존재문');
+  await history.getByText('나는 밥을 먹었다').click();
+  await expect(field).toHaveCount(0);
+
+  await page.reload();
+  await app.button(t.openHist).click();
+  await expect(history.getByRole('button', { name: t.histRestore })).toHaveCount(2);
+  await expect(app.button('버린 태그')).toHaveCount(0);
+  for (const tag of ['論文', '존재문']) {
+    await app.button(tag).click();
+    await expect(history.getByRole('button', { name: t.histRestore })).toHaveCount(1);
+    await expect(history.getByText('책이 많다')).toBeVisible();
+  }
+});
+
 test('내려받은 결과와 백업에 보이는 내용이 그대로 들어 있다', async ({ app, page }) => {
   await app.open();
   await app.writeExample();

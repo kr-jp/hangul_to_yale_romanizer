@@ -13,6 +13,43 @@ test('화면 언어와 어두운 화면은 새로고침한 뒤에도 그대로�
   }
 });
 
+test('화면에 다른 언어의 글자가 섞이지 않는다', async ({ app }) => {
+  await app.open();
+  await app.choice('Yale → 한글').click();
+  await app.input.fill('mek-nun');
+  await app.button(t.copyBtn).click();
+  const tab = await app.newTab(); // 입력과 알림은 없고 변환 기록은 있는 화면
+
+  // 보이는 글자와, 입력란의 안내·읽어 주는 이름·풍선 도움말에서 찾는다
+  const find = (letters: string): Promise<string[]> =>
+    tab.page.evaluate((letters) => {
+      const attributes = ['placeholder', 'aria-label', 'title'].flatMap((name) =>
+        [...document.querySelectorAll(`[${name}]`)].map((el) => el.getAttribute(name)),
+      );
+      return [document.body.innerText, ...attributes].join('\n').match(new RegExp(letters, 'g')) ?? [];
+    }, letters);
+
+  const languages = [
+    { text: t, others: '[가-힣]+', allowed: ['한글', '한국어', '그러므로'] },
+    { text: ko, others: '[ぁ-ヿ一-鿿]+', allowed: ['日本語'] },
+  ];
+  for (const { text, others, allowed } of languages) {
+    const found: string[] = [];
+    for (const direction of ['한글 → Yale', 'Yale → 한글']) {
+      await tab.choice(direction).click();
+      found.push(...(await find(others)));
+    }
+    for (const [open, title] of [[text.openDict, text.ttlDict], [text.openHist, text.ttlHist], [text.openRef, text.ttlRef]]) {
+      await tab.button(open).click();
+      await expect(tab.page.getByRole('dialog', { name: title })).toBeVisible();
+      found.push(...(await find(others)));
+      await tab.page.keyboard.press('Escape');
+    }
+    expect(found.filter((word) => !allowed.includes(word))).toEqual([]);
+    await tab.button(text.langToggle).click();
+  }
+});
+
 test.describe('휴대전화', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
