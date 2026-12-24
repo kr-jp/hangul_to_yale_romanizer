@@ -5,6 +5,7 @@
 import { Fragment, useRef, type MouseEvent } from 'react';
 import { CopyIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import GlossField from './GlossField';
 import WordPopover from './WordPopover';
 import { Button } from './ui/button';
 import { useI18n } from '@/hooks/useI18n';
@@ -139,36 +140,23 @@ export default function InterlinearBlock({
       <div onMouseDown={handleRowPress} onClick={handleRowClick} className={rowClass}>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {tokens.map((tk, i) => {
-              const value = gloss[i] ?? '';
-              return (
-                <div key={i} className="inline-flex flex-col items-start gap-1">
-                  {/* 폰트 분리는 2행 레이아웃과 동일 — 윗줄: h2y=sans / y2h=mono */}
-                  <span className={cn('text-md text-foreground', candidatesByWord ? 'font-mono' : 'font-sans')}>
-                    {tk}
-                  </span>
-                  <span className={cn('text-md text-foreground', candidatesByWord ? 'font-sans' : 'font-mono')}>
-                    {renderRoma(i)}
-                  </span>
-                  <input
-                    value={value}
-                    onChange={(e) => onGlossChange(i, e.target.value)}
-                    // 입력 클릭이 행 복사로 버블되면 안 됨 (WordPopover와 동일 규칙)
-                    onClick={(e) => e.stopPropagation()}
-                    placeholder={t('glossPlaceholder')}
-                    aria-label={`${t('glossPlaceholder')}: ${tk}`}
-                    spellCheck={false}
-                    // 너비: min-w-full로 컬럼 자연 폭(max-content = max(토큰, 로마자)) 채움 +
-                    // field-sizing:content로 입력 내용이 더 길면 컬럼과 함께 늘어남.
-                    // (구 ch 계산은 CJK가 1ch보다 넓어 과소 측정 → 글로스 잘림이라 제거)
-                    // size=4: field-sizing 미지원 브라우저에서 input 기본 고유폭(~20ch)이
-                    // 컬럼을 부풀리지 않게 — 그 경우 min-w-full(컬럼 폭)만으로 동작
-                    size={4}
-                    className={cn(FIELD, 'min-w-full font-mono [field-sizing:content]')}
-                  />
-                </div>
-              );
-            })}
+            {tokens.map((tk, i) => (
+              <div key={i} className="relative inline-flex flex-col items-start gap-1">
+                {/* 폰트 분리는 2행 레이아웃과 동일 — 윗줄: h2y=sans / y2h=mono */}
+                <span className={cn('text-md text-foreground', candidatesByWord ? 'font-mono' : 'font-sans')}>
+                  {tk}
+                </span>
+                <span className={cn('text-md text-foreground', candidatesByWord ? 'font-sans' : 'font-mono')}>
+                  {renderRoma(i)}
+                </span>
+                <GlossField
+                  token={tk}
+                  value={gloss[i] ?? ''}
+                  onChange={(value) => onGlossChange(i, value)}
+                  className={FIELD}
+                />
+              </div>
+            ))}
           </div>
           <input
             value={translation}
