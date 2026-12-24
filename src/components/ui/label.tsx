@@ -6,7 +6,7 @@ function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimiti
   return (
     <LabelPrimitive.Root
       className={cn(
-        'text-sm font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-50',
+        'text-sm font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-50 peer-aria-disabled:cursor-not-allowed peer-aria-disabled:opacity-50',
         className,
       )}
       {...props}

@@ -13,6 +13,46 @@ test('화면 언어와 어두운 화면은 새로고침한 뒤에도 그대로�
   }
 });
 
+test('고른 형식에서 쓰이지 않는 스위치는 까닭을 알리고, 눌러도 설정이 바뀌지 않는다', async ({ app, page }) => {
+  const numbers = app.switch(t.labelExampleNum);
+  const tabs = app.switch(t.labelTabCopy);
+  const reason = page.getByRole('tooltip');
+  await app.open();
+  await app.input.fill('물');
+  await expect(numbers).toBeEnabled();
+  await expect(tabs).toBeEnabled();
+
+  await app.choice('LaTeX').click();
+  await expect(numbers).toBeDisabled();
+  await expect(tabs).toBeDisabled();
+  await expect(tabs).toHaveAccessibleDescription(t.tabCopyUnused);
+  await numbers.hover();
+  await expect(reason).toHaveText(t.numberedUnused);
+  await page.mouse.down(); // 눌러도 까닭은 사라지지 않는다
+  await page.mouse.up();
+  await expect(reason).toHaveText(t.numberedUnused);
+  await expect(numbers).not.toBeChecked();
+  await app.input.click();
+  await expect(reason).toHaveCount(0);
+  await numbers.focus(); // 키보드로도 닿는다
+  await expect(reason).toHaveText(t.numberedUnused);
+  await page.keyboard.press('Space');
+  await expect(numbers).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(reason).toHaveCount(0);
+
+  await app.choice('Markdown').click();
+  await expect(tabs).toBeDisabled();
+  await expect(numbers).toBeEnabled();
+  await numbers.click();
+  await expect(app.output).toHaveValue(/\(1\)/);
+  await app.choice('LaTeX').click();
+  await expect(numbers).toBeChecked(); // 켜 둔 것은 그대로 남는다
+  await app.choice('Plain').click();
+  await expect(tabs).toBeEnabled();
+  await expect(app.output).toHaveValue('(1) mul');
+});
+
 test('화면에 다른 언어의 글자가 섞이지 않는다', async ({ app }) => {
   await app.open();
   await app.choice('Yale → 한글').click();
