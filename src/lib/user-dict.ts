@@ -102,7 +102,7 @@ export function entriesUsedIn(text: string, dict: UserDict): UserDict {
       out.whole.set(run.key, whole);
       continue;
     }
-    run.segments.forEach((seg: string, i: number) => {
+    run.segments.forEach((seg, i) => {
       const value = run.vowel[i] ? dict.segment.get(seg) : undefined;
       if (value !== undefined) out.segment.set(seg, value);
     });
@@ -118,7 +118,7 @@ function hitsFor(info: TokenInfo, dict: UserDict | null | undefined): DictEntry[
   const whole = dict.whole.get(info.key);
   if (whole !== undefined) return [{ scope: 'whole', key: info.key, value: whole }];
   const out: DictEntry[] = [];
-  info.segments.forEach((seg: string, i: number) => {
+  info.segments.forEach((seg, i) => {
     const value = info.vowel[i] ? dict.segment.get(seg) : undefined;
     if (value !== undefined && !out.some((e) => e.key === seg)) out.push({ scope: 'segment', key: seg, value });
   });
@@ -159,12 +159,12 @@ function alignToSegments(text: string, info: TokenInfo, labial: boolean): string
       const unit: (typeof units)[number] = { ch, yale: hangulToYale(ch, { labial }) };
       if (t) {
         unit.open = composeHangul(CHOSEONG[Math.floor(idx / NCount)], JUNGSEONG[Math.floor((idx % NCount) / TCount)], null);
-        unit.openYale = hangulToYale(unit.open!, { labial });
+        unit.openYale = hangulToYale(unit.open, { labial });
         unit.coda = JONGSEONG[t];
       }
       units.push(unit);
     } else if (Object.prototype.hasOwnProperty.call(J2Y, ch)) {
-      units.push({ ch, yale: (J2Y as Record<string, string>)[ch] }); // 자모로 쓴 형태소 (ㄴ 등)
+      units.push({ ch, yale: J2Y[ch] }); // 자모로 쓴 형태소 (ㄴ 등)
     } else if (/[a-zA-Z]/.test(ch)) {
       units.push({ ch, yale: ch.toLowerCase() }); // 원문 그대로 둔 로마자 (John 등)
     } else {

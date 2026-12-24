@@ -24,6 +24,19 @@ export default defineConfig([
     },
   },
   {
+    // any가 섞이면 그 값이 지나는 곳은 타입 검사를 받지 않는다. types.ts의 이름을 바꾸고 엔진의 타입 선언
+    // (src/converter/*.d.ts)을 고치지 않았을 때도 tsc는 알리지 않고 any로 보므로(skipLibCheck) 여기서 찾는다
+    files: ['src/**/*.{ts,tsx}'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: {
+      '@typescript-eslint/no-unsafe-argument': 'error',
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-call': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
+    },
+  },
+  {
     files: ['tests/**', 'scripts/**', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },

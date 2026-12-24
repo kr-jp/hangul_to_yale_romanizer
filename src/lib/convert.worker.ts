@@ -1,7 +1,8 @@
 // 대량 입력 변환 전용 Web Worker — 파일 드롭 등으로 수십만 자를 변환해도 화면이 멈추지 않게 한다.
 // 메인 스레드와 같은 엔진·같은 빈도 데이터를 쓰므로 결과는 동기 경로와 동일하다
+import { setFrequencyData } from '../converter/y2h.js';
 import { buildFormattedOutput } from './convert-pipeline.ts';
-import { installTables, type FrequencyTables } from './frequency-data.ts';
+import type { FrequencyTables } from './frequency-data.ts';
 import type { ConvertOpts, Direction, OutputFormat, UserDict } from './types';
 
 export interface ConvertRequest {
@@ -43,7 +44,7 @@ function stableDict(dict: UserDict | null | undefined): UserDict | null {
 
 scope.onmessage = (e) => {
   const r = e.data;
-  if (r.freq) installTables(r.freq);
+  if (r.freq) setFrequencyData(r.freq);
   const opts = { ...r.opts, dict: stableDict(r.opts.dict) };
   const output = buildFormattedOutput(r.text, opts, r.format, r.numbered, r.direction, new Map(r.overrides), {
     enabled: r.gloss.enabled,
