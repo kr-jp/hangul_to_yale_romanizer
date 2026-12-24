@@ -1,5 +1,5 @@
 // 사용자 사전 드로어 (2026-10) — 저장된 항목의 확인·검색·추가·삭제, 이번 세션 항목의 저장, 파일 내보내기/가져오기
-// '모두 지우기'는 히스토리와 같은 2단계 확인 (한 번 누르면 확인 문구로 바뀌고, 4초 안에 다시 눌러야 삭제)
+// '모두 삭제'는 히스토리와 같은 2단계 확인 (한 번 누르면 확인 문구로 바뀌고, 4초 안에 다시 눌러야 삭제)
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { ArrowRight, ChevronRight, XIcon } from 'lucide-react';
@@ -229,7 +229,7 @@ export default function DictionaryDrawer({
             )}
           </div>
         </div>
-        {/* 아래 바: 왼쪽 '모두 지우기'(2단계 확인), 오른쪽 가져오기·내보내기 */}
+        {/* 아래 바: 왼쪽 '모두 삭제'(2단계 확인), 오른쪽 가져오기·내보내기 */}
         <div className="flex items-center gap-2 border-t border-border px-4 py-3">
           {/* ghost일 때만 버튼 안쪽 여백만큼 당겨 글자를 본문 글줄에 맞춘다(확인 상태는 채운 상자가 글줄에) */}
           {total > 0 && (
