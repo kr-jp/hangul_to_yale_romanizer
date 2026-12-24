@@ -15,7 +15,7 @@ const opts = (extra = {}) => ({ sep: '', labial: true, keepHyphens: false, dict:
 
 before(() => {
   const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-  setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
+  setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h, whole: data.a });
 });
 after(() => setFrequencyData({}));
 

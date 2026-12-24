@@ -1,7 +1,7 @@
 // data/syllable-freq.json に h（ハイフンの隣で最初に読む単位の一覧）を加える。
 //
 // 使い方:
-//   python3 scripts/gen_syllable_freq.py     # u・b・w（h は消える）
+//   python3 scripts/gen_syllable_freq.py     # u・b・w（a と h は消える）
 //   python3 scripts/gen_piece_counts.py      # ~/.cache/hangul-yale-freq/pieces.tsv
 //   node scripts/gen_hyphen_pieces.mjs [pieces.tsv]
 //
@@ -113,11 +113,11 @@ export function selectPieces(counts, readings, options = {}) {
 
 function main() {
   const path = process.argv[2] ?? `${homedir()}/.cache/hangul-yale-freq/pieces.tsv`;
-  const { u, b, w } = JSON.parse(readFileSync(DATA, 'utf8'));
+  const { u, b, w, a } = JSON.parse(readFileSync(DATA, 'utf8'));
   setFrequencyData({ syllable: u, bigram: b, word: w });
   const counts = readCounts(path);
   const h = selectPieces(counts, allReadings(counts));
-  const json = JSON.stringify({ u, b, w, h });
+  const json = JSON.stringify({ u, b, w, a, h });
   writeFileSync(DATA, json);
   const size = (s) => `${Math.round(Buffer.byteLength(s) / 1024)} KB (gzip ${Math.round(gzipSync(s).length / 1024)} KB)`;
   const n = Object.values(h).reduce((sum, list) => sum + list.split(' ').length, 0);

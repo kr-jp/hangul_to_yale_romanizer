@@ -18,7 +18,9 @@ Yale→ハングル変換（ビームサーチ）で使う音節頻度データ 
   python3 scripts/gen_syllable_freq.py [--wiki kowikitext_20200920.train.zip] [--subs ko_full.txt] [-o 出力パス]
   ファイルを指定しなければダウンロードする（ウィキは約 490MB、~/.cache/hangul-yale-freq に保存）。
   同じ入力からは常に同じファイルができる（集計順・同順位の並びも入力順で決まる）。
-  このファイルに h（ハイフンの隣で最初に読む単位）はまだない。続けて gen_piece_counts.py と gen_hyphen_pieces.mjs を実行する。
+  語ごとの回数も words.tsv（語・字幕での回数・ウィキペディアでの回数）としてキャッシュの場所に残す。
+  このファイルに a・h（最初に読む語と単位の一覧）はまだない。続けて gen_first_words.mjs、gen_piece_counts.py、
+  gen_hyphen_pieces.mjs を実行する。
 """
 
 import argparse
@@ -114,6 +116,15 @@ def mix(*weighted):
     return out
 
 
+def write_words(path, subs, wiki):
+    """어절마다 두 코퍼스에서의 횟수를 적는다. 양쪽 모두 WORD_MIN회 미만인 어절은 뺀다."""
+    words = {w for c in (subs, wiki) for w, n in c.items() if n >= WORD_MIN}
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('word\tsubs\twiki\n')
+        for w in sorted(words):
+            f.write(f'{w}\t{subs[w]}\t{wiki[w]}\n')
+
+
 def to_json(uni, bi, wc):
     ut = sum(uni.values())
     u = {k: round(math.log10(v / ut), 3) for k, v in uni.most_common()}
@@ -130,6 +141,7 @@ def main():
     ap.add_argument('--wiki', help='kowikitext_20200920.train.zip (없으면 다운로드)')
     ap.add_argument('--subs', help='FrequencyWords ko_full.txt (없으면 다운로드)')
     ap.add_argument('--cache-dir', default=os.path.expanduser('~/.cache/hangul-yale-freq'))
+    ap.add_argument('--words', help='어절별 횟수를 적을 파일 (기본값: 캐시 폴더의 words.tsv)')
     ap.add_argument('-o', '--output', default='data/syllable-freq.json')
     args = ap.parse_args()
 
@@ -137,8 +149,12 @@ def main():
     subs_path = args.subs or fetch(SUBS_URL, args.cache_dir)
 
     print('집계 중 (위키는 수 분 걸림)...', file=sys.stderr)
-    wiki = tables(wiki_counts(wiki_path))
-    subs = tables(subtitle_counts(subs_path))
+    wiki_words = wiki_counts(wiki_path)
+    subs_words = subtitle_counts(subs_path)
+    os.makedirs(args.cache_dir, exist_ok=True)
+    write_words(args.words or os.path.join(args.cache_dir, 'words.tsv'), subs_words, wiki_words)
+    wiki = tables(wiki_words)
+    subs = tables(subs_words)
     mixed = [mix((wiki[i], 0.5), (subs[i], 0.5)) for i in range(3)]
     data = to_json(*mixed)
 

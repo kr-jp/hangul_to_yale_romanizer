@@ -16,4 +16,5 @@ export function setFrequencyData(tables?: {
   bigram?: Record<string, number> | null;
   word?: Record<string, number> | null;
   piece?: Record<string, string> | null;
+  whole?: Record<string, string> | null;
 }): void;

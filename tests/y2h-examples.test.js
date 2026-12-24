@@ -63,6 +63,7 @@ const UNSEGMENTED = [
   ['ilehan chainun tongsauy uymieyse pilostoynta.', '이러한 차이는 동사의 의미에서 비롯된다.'],
   ['haksayngtuli sensayngnimkkey cilmunul hayssta.', '학생들이 선생님께 질문을 했다.'],
   ['pika wase kili mikkulewessta.', '비가 와서 길이 미끄러웠다.'],
+  ['kulemulo i eswuni cayensulepta.', '그러므로 이 어순이 자연스럽다.'],
 ];
 
 // [Yale, 정답] — 표기상 둘 다 가능해 문맥 없이는 정할 수 없는 어형 (주석은 현재 1위).
@@ -72,15 +73,13 @@ const AMBIGUOUS = [
   ['cenyek-ey', '저녁에'], // 전역에
   ['noli-nun', '놀이는'], // 노리는
   ['Mina-nun', '민아는'], // 미나는 (이름)
-  ['kulemulo', '그러므로'], // 그럼으로
   ['ilul', '일을'], // 이를
-  ['eswuni', '어순이'], // 어수니
 ];
 
 describe('자작 예문 회귀 (빈도 데이터 주입)', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h, whole: data.a });
   });
   after(() => setFrequencyData({}));
 

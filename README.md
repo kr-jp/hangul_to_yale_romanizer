@@ -172,9 +172,9 @@ Leipzig 規則では、形態素境界の `-` と接語境界の `=` を、原�
 
 ### 精度と限界
 
-ハングル → Yale → ハングルの往復で測った語単位の正答率は、文語 97.4%・口語 95.5%・ウィキペディア 96.9% です。形態素ごとにハイフンで区切った語では 99.4〜99.7% になります（測定方法は [data/README.md](data/README.md)）。
+ハングル → Yale → ハングルの往復で測った語単位の正答率は、文語 98.7%・口語 96.7%・ウィキペディア 98.3% です。形態素ごとにハイフンで区切った語では 99.4〜99.7% になります（測定方法は [data/README.md](data/README.md)）。
 
-「ハングルと並べて見る」の点線の下線は、1位と2位の候補の点数差が小さい語に付きます。上と同じ方法で測ると、ハイフンのない文章では語の 9〜13% に付いて誤変換の 80〜86% を、ハイフンで区切った文章では 2〜4% に付いて 68〜80% を拾いました。下線の付かない誤りも残るので（例: `kulemulo` → 그럼으로、正しくは 그러므로）、論文などに使う例文は下線のない語も確認してください。
+「ハングルと並べて見る」の点線の下線は、1位と2位の候補の点数差が小さい語に付きます。上と同じ方法で測ると、ハイフンのない文章では語の 8〜12% に付いて誤変換の 76〜79% を、ハイフンで区切った文章では 2〜3% に付いて 65〜73% を拾いました。下線の付かない誤りも残るので（例: `pangenun` → 방어는、正しくは 방언은）、論文などに使う例文は下線のない語も確認してください。
 
 変換精度はコーパスのカバレッジに依存します。以下のような場合、誤変換が生じる可能性があります:
 
@@ -370,14 +370,14 @@ GitHub・Notion・Obsidian にそのまま貼り付け可能な表形式。例�
 
 論文などでこのツールを使ったことを示すときは、バージョンも書いてください。同じ入力でも、バージョンによって変換結果が違うことがあります。使っているバージョンは、アプリの一番下に表示されます。
 
-> Seo, M. (2026). *Hangul ↔ Yale Romanizer* (Version 2.0.0) [Computer software]. https://github.com/kr-jp/hangul_to_yale_romanizer
+> Seo, M. (2026). *Hangul ↔ Yale Romanizer* (Version 3.0.0) [Computer software]. https://github.com/kr-jp/hangul_to_yale_romanizer
 
 ```bibtex
 @misc{seo2026hangulyale,
   author = {Seo, Mincheol},
   title  = {{Hangul} $\leftrightarrow$ {Yale} {Romanizer}},
   year   = {2026},
-  note   = {Version 2.0.0 [Computer software]},
+  note   = {Version 3.0.0 [Computer software]},
   url    = {https://github.com/kr-jp/hangul_to_yale_romanizer}
 }
 ```
@@ -398,7 +398,7 @@ Yale→ハングル変換の頻度データ (`data/syllable-freq.json`) は、�
   - コンテンツライセンス: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
   - データソース: [OpenSubtitles](https://www.opensubtitles.org/) 2018 Korean corpus
 
-頻度データには、ユニグラム（音節頻度）、バイグラム（音節ペア頻度）、単語頻度（2〜3音節）と、ハイフンの隣で最初に読む単位の一覧が含まれています。一覧を作るときの形態素解析には [Kiwi](https://github.com/bab2min/Kiwi) を使いました。頻度データは CC BY-SA 4.0 で提供しています（生成手順と精度は [data/README.md](data/README.md)）。
+頻度データには、ユニグラム（音節頻度）、バイグラム（音節ペア頻度）、単語頻度（2〜3音節）と、最初に読む語と単位の一覧が含まれています。ハイフンの隣の単位を数えるときの形態素解析には [Kiwi](https://github.com/bab2min/Kiwi) を使いました。頻度データは CC BY-SA 4.0 で提供しています（生成手順と精度は [data/README.md](data/README.md)）。
 
 ---
 
