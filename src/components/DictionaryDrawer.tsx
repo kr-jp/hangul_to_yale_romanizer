@@ -68,9 +68,9 @@ export default function DictionaryDrawer({
   const filtered = q ? entries.filter((e) => e.key.includes(q) || e.value.toLowerCase().includes(q)) : entries;
   const total = entries.length + sessionEntries.length;
 
-  // 키 안에 '-'·'.'가 있으면 구간 하나가 아니므로 전체 일치만
+  // 키 안에 '-'·'='·'.'가 있으면 구간 하나가 아니므로 전체 일치만
   const typedKey = normalizeKey(yale);
-  const keyHasSeparator = /[.-]/.test(typedKey);
+  const keyHasSeparator = /[.=-]/.test(typedKey);
   const addScope: DictScope = keyHasSeparator ? 'whole' : scopeChoice;
 
   const handleAdd = (e: FormEvent) => {

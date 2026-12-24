@@ -8,6 +8,7 @@ import { useI18n, type MessageKey } from '@/hooks/useI18n';
 
 const RULES: ReadonlyArray<{ inputs: readonly string[]; outputs: readonly string[]; desc: MessageKey }> = [
   { inputs: ['al-keyss-ta', 'al.keyss.ta'], outputs: ['알겠다'], desc: 'ruleY2HBoundary' },
+  { inputs: ['chayk=ul', 'na=n'], outputs: ['책을', '난'], desc: 'ruleY2HClitic' },
   { inputs: ['-ko', 'mek-'], outputs: ['-고', '먹-'], desc: 'ruleY2HEdge' },
   { inputs: ['John-un'], outputs: ['John-은'], desc: 'ruleY2HForeign' },
 ];

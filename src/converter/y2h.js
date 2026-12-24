@@ -93,8 +93,15 @@ function allTokensAt(str, pos, tokenSet) {
   return results;
 }
 
-// Yale run: Yale 로마자와 경계 기호(. -)의 연속. 그 밖의 문자(공백·숫자·괄호 등)는 변환하지 않고 보존
-const YALE_RUN = /[a-zA-Z.\-]+/g;
+// Yale run: Yale 로마자와 경계 기호(. - =)의 연속. 그 밖의 문자(공백·숫자·괄호 등)는 변환하지 않고 보존.
+// '='(접어 경계)는 글자 사이에 있고 앞말에 모음이나 '-'가 있는 것만이다 (haksayng=i-pnita, na=n, -n=ke=ya). 등호(n=12, m=n)와,
+// 대화 전사에서 말이 바로 이어짐을 나타내는 어절 앞뒤의 '='(=ung, kulayse=)는 run에 넣지 않으므로 그대로 남는다
+// (실제 논문에서 확인, 2026-12). 앞말은 한 음절이 들어가고 남을 만큼만 본다 (긴 글에서 run마다 처음부터 훑지 않게)
+const YALE_RUN = /[a-z.\-]+(?:(?<=[aeiou\-][a-z.\-=]{0,20})(?<=[a-z])=(?=[a-z])[a-z.\-]+)*/gi;
+
+// 형태소 경계는 '-'와 '='다 ('.'은 음절 경계일 뿐이다). 아래에서 '하이픈'이라고 적은 규칙은 '='에도 똑같이 쓴다
+const isMorphemeBoundary = (sep) => sep === '-' || sep === '=';
+const HAS_MORPHEME_BOUNDARY = /-|[a-z]=[a-z]/i;
 
 // Yale에 쓰이지 않는 로마자(b d f j q r v x z, ng 밖의 g)가 든 구간은 영어 이름 등 다른 표기로 보고
 // 원문 그대로 둔다 (John-un → John-은). 대문자로만 된 2글자 이상(IP, NOM 등 약어·범주 기호)도 같다
@@ -137,7 +144,7 @@ function isAttachedParen(text, at) {
 // run(text[start, end))이 숫자에 붙은 번호의 글자인가 — (1a), (5)a, 2001a와 범위·나열 (3a-c), (7a–e), (4b,e).
 // run 전체가 한 글자씩일 때만이다 (3a-ka, 3e.cel은 한국어). i가 있으면 번호로 보지 않는다 — 숫자에 바로 붙는
 // 한 글자 가운데 i만은 한국어로도 흔하다 (3i → 3이)
-const LABEL_LETTERS = /^[a-hj-z](?:[.\-][a-hj-z])*[.\-]*$/i;
+const LABEL_LETTERS = /^[a-hj-z](?:[.\-=][a-hj-z])*[.\-]*$/i;
 const LABEL_START = /(?:[0-9０-９]|[(（[][0-9０-９]+[)）\]])(?:[a-hj-z][-\u2012\u2013\u2212~〜～,，、/・])*$/i; // 대시는 input-text.ts와 같은 셋
 function isNumberLabel(text, start, end) {
   // 앞쪽은 번호 하나가 들어갈 만큼만 본다 (긴 글에서 run마다 처음부터 훑지 않게)
@@ -177,7 +184,7 @@ function splitRun(run) {
 // 형태소 경계는 음절 가운데 놓이기도 한다 — ha-yss-ta(했다), pw-ass-ta(봤다), mwunec-ye(무너져). 하이픈을 빼면 표준
 // 표기(hayssta)와 같지만 구간마다 읽으면 읽히지 않으므로, 그런 경계의 앞뒤는 한 구간으로 잇는다 (실제 논문에서 확인, 2026-12)
 // lead = 본체 앞의 기호. 앞에 다른 구간이나 '-'가 있으면 받침 자음으로 시작하는 어미일 수 있다 (ha-nta-yyo 한대요)
-const SEPARATORS = /([.\-]+)/;
+const SEPARATORS = /([.\-]+|=)/;
 function splitCore(core, lead) {
   const pieces = core.split(SEPARATORS);
   // 순서대로 본다 — ke-y-eyyo는 key-eyyo(게에요)가 아니라 ke-yeyyo(거예요)
@@ -210,7 +217,7 @@ function cutsVowel(left, right) {
 // ㅅ·ㅈ·ㅊ | 여…·요 — mas-yess(마셨), mwunec-ye(무너져), kec-yo(거죠). 시·지·치가 어미와 줄어든 꼴이다. 받침 ㅅ·ㅈ·ㅊ 뒤에
 // '여'로 시작하는 어미가 따로 오는 일은 없지만, 낱말이나 조사 '요'는 온다 (nuc-yelum 늦여름, kes-yo 것요)
 function cutsContraction(left, right, sep) {
-  if (sep !== '-' || !/[aeiou]/.test(left)) return false;
+  if (!isMorphemeBoundary(sep) || !/[aeiou]/.test(left)) return false;
   return (/c$/.test(left) && right === 'yo')
     || (/(?:c|ch|(?<!s)s)$/.test(left) && /^ye(?:ss.*|se|ya|to|la|yo)?$/.test(right));
 }
@@ -263,7 +270,7 @@ export function yaleRunsIn(text) {
 }
 
 // Yale → 한글 메인 진입점. 줄/공백/구두점은 그대로 보존.
-// opts: { labial = true, keepHyphens = false, dict = null, labels = null } — keepHyphens면 어절 내부 '-'(형태소
+// opts: { labial = true, keepHyphens = false, dict = null, labels = null } — keepHyphens면 어절 내부의 '-'·'='(형태소
 // 경계)를 출력에 남긴다. dict는 사용자 사전 { segment: Map, whole: Map } (src/lib/user-dict.ts).
 // labels는 줄머리의 번호로 본 표기의 집합 (src/lib/example-labels.ts) — 토큰별로 변환할 때만 쓴다
 export function reverseConvert(text, opts = {}) {
@@ -279,7 +286,7 @@ export function parseYaleWord(word, opts = {}, ctx = {}) {
 
 // 한 토큰(공백 단위)의 top-K 한글 후보. 모호성 없는 단어는 후보 1개, 빈도 데이터가 없으면 best 1개만.
 // 토큰에 비-Yale 문자(?, ,, ! 등)가 섞여 있으면 Yale run만 변환하고 앞뒤 문자는 보존.
-// '.'·'-'가 든 어절도 후보를 낸다 — 경계는 음절 분할을 고정할 뿐, 각 구간 안은 여전히 확률 변환이므로
+// '.'·'-'·'='가 든 어절도 후보를 낸다 — 경계는 음절 분할을 고정할 뿐, 각 구간 안은 여전히 확률 변환이므로
 export function parseYaleWordCandidates(word, opts = {}, k = 5) {
   if (!word) return [];
   const runs = [...word.matchAll(YALE_RUN)];
@@ -305,7 +312,7 @@ export function parseYaleWordCandidates(word, opts = {}, k = 5) {
 export function isUncertain(word, opts = {}) {
   const [first, second] = parseYaleWordCandidates(word, opts, 2);
   if (!second || first.score - second.score >= UNCERTAIN_GAP) return false;
-  return word.includes('-') || !isListedWord(first.hangul) || isListedWord(second.hangul);
+  return HAS_MORPHEME_BOUNDARY.test(word) || !isListedWord(first.hangul) || isListedWord(second.hangul);
 }
 
 function isListedWord(text) {
@@ -314,7 +321,7 @@ function isListedWord(text) {
 
 // Yale run 1개 → 점수 내림차순 한글 후보 (최소 1개, 최대 BEAM_K개).
 // - 선두·말미의 '.'/'-' run은 그대로 보존: 문장부호(hankwuk.)와 인용형 하이픈(-ko → -고, mek- → 먹-)
-// - 내부의 '.'/'-'는 음절 경계를 고정하는 위치. 출력에서 '.'은 지우고, '-'는 keepHyphens일 때만 남긴다.
+// - 내부의 '.'/'-'/'='는 음절 경계를 고정하는 위치. 출력에서 '.'은 지우고, '-'와 '='는 keepHyphens일 때만 남긴다.
 //   단 '..' 이상(말줄임표)이나 변환되지 않은 구간(CD-ROM의 CD 등) 옆의 기호는 원문 그대로 둔다.
 //   음절 가운데 놓인 경계(ha-yss-ta)는 한글로 나눌 수 없으므로 없는 것으로 본다 (했-다, splitCore)
 // - 구간별 후보를 빔으로 결합(점수 = 구간 점수의 합)하므로 하이픈이 든 어절도 후보를 고를 수 있다.
@@ -346,14 +353,14 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
   const { lead, core, tail } = splitRun(run);
   let result = [{ hangul: run, score: 0 }]; // 기호만으로 된 run('-', '...')과 공범주 e, 번호의 글자는 그대로
   if (core) {
-    // 사전의 전체 일치 항목: '-'로 나눈 값이 구간 수와 맞으면 구간별 강제값, 아니면 값 문자열 그대로
+    // 사전의 전체 일치 항목: '-'('='도 된다)로 나눈 값이 구간 수와 맞으면 구간별 강제값, 아니면 값 문자열 그대로
     const wordValue = dict?.whole?.get(core.toLowerCase());
-    const forced = wordValue === undefined ? null : wordValue.split('-');
+    const forced = wordValue === undefined ? null : wordValue.split(/[-=]/);
     // 원문의 경계대로 나눈 사전 값(ha-yss-ta → 하-였-다)과 번호의 범위(3a-y)는 음절 가운데의 경계도 잇지 않는다
     const written = core.split(SEPARATORS);
     const pieces = label || forced?.length === (written.length + 1) / 2 ? written : splitCore(core, lead);
     const lastIdx = pieces.length - 1; // 짝수 인덱스 = 구간, 홀수 인덱스 = 경계 기호
-    const hyphenated = run.includes('-');
+    const hyphenated = HAS_MORPHEME_BOUNDARY.test(run);
     if (forced && forced.length !== lastIdx / 2 + 1) {
       result = [{ hangul: lead + wordValue + tail, score: 0, parts: null, dict: true }];
     } else if (!forced && !lead && !tail && da && core === 'e') {
@@ -391,7 +398,7 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
               : foreign
                 ? [{ hangul: raw, score: 0 }]
                 : segmentCandidates(body, labial, pre || !hyphenated ? null : placeAt(pieces, i, tail));
-          const hyphenBefore = sep.includes('-');
+          const hyphenBefore = /[-=]/.test(sep);
           const preRaw = pre ? raw.slice(0, pre.length) : '';
           const preJamo = pre && preRaw === pre && !(i === 0 && db)
             && (hyphenBefore || (i === 0 && (lead.includes('-') || pb)))
@@ -419,11 +426,11 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
           }
           beam = topCandidates(next);
         } else {
-          const hyphenBefore = sep.includes('-');
+          const hyphenBefore = /[-=]/.test(sep);
           const hyphenCtx = hyphenBefore || (i === 0 && lead.includes('-'));
           // 숫자에 붙은 자음은 단위·기호(214m)로 본다. 단 하이픈 뒤의 형태소에 붙은 숫자는 지표(-n1)
           const edgeDigit = (i === 0 && db) || (i === lastIdx && da && !hyphenCtx);
-          const morph = !edgeDigit && (hyphenBefore || (pieces[i + 1] || '').includes('-')
+          const morph = !edgeDigit && (hyphenBefore || /[-=]/.test(pieces[i + 1] ?? '')
             || (i === 0 && (lead.includes('-') || attB))
             || (i === lastIdx && (tail.includes('-') || attA)));
           const forcedPart = forced ? forced[i / 2] : undefined;
@@ -475,7 +482,7 @@ const PLACE_OF = new Map(Object.entries(following).flatMap(([name, words]) => wo
 
 // 구간 pieces[i]의 자리. 양쪽이 하이픈이나 어절의 끝이 아니면 조각이 아니므로 null ('.'은 음절 경계 — han.kwuk-e)
 function placeAt(pieces, i, tail) {
-  const isEdge = (sep) => sep === undefined || sep === '-';
+  const isEdge = (sep) => sep === undefined || isMorphemeBoundary(sep);
   if (!isEdge(pieces[i - 1]) || !isEdge(pieces[i + 1])) return null;
   const next = pieces[i + 2]?.toLowerCase();
   const more = i + 3 < pieces.length || tail.includes('-');
@@ -527,7 +534,7 @@ function attachCoda(str, seg) {
 
 // 자음만의 구간이 다음 구간의 초성인가 (toy-c-yo, po-s-yess-ta)
 function leadsNextSyllable(seg, sep, next) {
-  return /^(?:c|ch|s)$/.test(seg) && sep === '-' && /^y[eo]/i.test(next) && !isForeignSegment(next);
+  return /^(?:c|ch|s)$/.test(seg) && isMorphemeBoundary(sep) && /^y[eo]/i.test(next) && !isForeignSegment(next);
 }
 
 // 자모를 str 첫 음절의 초성으로 결합 (ㅈ + 요 → 죠). ㅇ으로 시작하지 않으면 앞에 그대로 붙인다

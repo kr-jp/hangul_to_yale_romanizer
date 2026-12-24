@@ -38,7 +38,7 @@ export interface AppState {
   numberStart: number; // 첫 예문의 번호 — 논문의 예문 번호를 이어서 붙일 때
   format: OutputFormat;
   tabCopy: boolean; // タブ区切り — 복사할 때 공백을 탭으로 (기본 ON). 취향 설정이라 공유 URL에는 넣지 않는다
-  keepHyphens: boolean; // y2h 형태소 경계 '-'를 한글 출력에 남김 (기본 OFF)
+  keepHyphens: boolean; // y2h 형태소 경계 '-'·'='를 한글 출력에 남김 (기본 OFF)
   // 어절별로 고른 후보. 지금은 후보 선택을 사용자 사전에 기록하므로 예전 공유 URL의 `o`에서만 온다
   wordOverrides: Map<string, string>;
   // 이번 세션에만 적용하는 사전 항목 — '사전에 기억'을 끄고 고친 것, 공유 URL `u`로 받은 것. 저장된 사용자 사전보다 우선

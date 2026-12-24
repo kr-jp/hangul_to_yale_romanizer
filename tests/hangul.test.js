@@ -42,6 +42,7 @@ describe('toJamo', () => {
     assert.equal(toJamo('값'), 'ㄱㅏㅂㅅ'); // ㅄ → ㅂㅅ
     assert.equal(toJamo('닭'), 'ㄷㅏㄹㄱ'); // ㄺ → ㄹㄱ
     assert.equal(toJamo('앉'), 'ㅏㄴㅈ'); // 초성 ㅇ 생략, ㄵ → ㄴㅈ
+    assert.equal(toJamo('값(ㅄ)'), 'ㄱㅏㅂㅅ(ㅂㅅ)'); // 낱자로 쓴 것도
   });
 
   test('한글이 아닌 문자는 그대로 보존', () => {
