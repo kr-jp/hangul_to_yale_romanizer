@@ -6,7 +6,7 @@ import { useI18n } from '@/hooks/useI18n';
 import { historyDirection } from '@/lib/storage';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { cn, displaySep } from '@/lib/utils';
+import { cn, displaySep, isImeKey } from '@/lib/utils';
 import type { HistoryItem } from '@/lib/types';
 
 interface HistoryItemCardProps {
@@ -166,7 +166,7 @@ function TagInput({ onDone }: { onDone(tag: string, byKey: boolean): void }) {
         placeholder={t('addTagPrompt')}
         aria-label={t('addTagPrompt')}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && !e.nativeEvent.isComposing) onDone('', true);
+          if (e.key === 'Escape' && !isImeKey(e.nativeEvent)) onDone('', true);
         }}
         // 다른 창에 다녀올 때도 blur가 온다 — 그때는 포커스가 이 칸에 남아 있으므로 닫지 않는다
         onBlur={(e) => {

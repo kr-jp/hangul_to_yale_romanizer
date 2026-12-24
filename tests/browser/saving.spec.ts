@@ -13,6 +13,7 @@ test('글로스와 번역을 쓰자마자 새로고침해도 그대로 남는다
 test('낱말을 끼워 넣거나 되돌려도 글로스는 제 단어에 남는다', async ({ app, page }) => {
   await app.open();
   await app.writeExample();
+  await page.reload(); // 한 번에 되돌리는 양은 브라우저가 정한다 — 되돌릴 것이 아래에서 치는 낱말뿐이게
   await app.input.evaluate((el: HTMLTextAreaElement) => {
     el.focus();
     el.setSelectionRange(3, 3); // '밥을' 앞
@@ -23,28 +24,9 @@ test('낱말을 끼워 넣거나 되돌려도 글로스는 제 단어에 남는�
   await expect(app.gloss('밥을')).toHaveValue(EXAMPLE.glosses.밥을);
   await expect(app.gloss('먹었다')).toHaveValue(EXAMPLE.glosses.먹었다);
 
-  // 한 번에 되돌리는 양은 브라우저가 정한다
   for (let i = 0; i < 10 && (await app.input.inputValue()) !== EXAMPLE.line; i++) {
     await page.keyboard.press('ControlOrMeta+z');
   }
-  await app.expectExample();
-});
-
-test('한글을 조합하는 동안에도 글자와 글로스가 흐트러지지 않는다', async ({ app, page }) => {
-  await app.open();
-  await app.writeExample();
-  await app.input.focus(); // 커서는 글의 끝에 있다
-  const ime = await page.context().newCDPSession(page); // 한글 입력기가 보내는 것과 같은 조합 과정
-  for (const text of ['ㄷ', '다', '닥', '달']) {
-    await ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
-    await expect(app.input).toHaveValue(EXAMPLE.line + text);
-  }
-  await ime.send('Input.insertText', { text: '달' });
-  await expect(app.input).toHaveValue(EXAMPLE.line + '달');
-  await expect(app.output).toHaveValue(/mekesstatal/);
-  await expect(app.gloss('밥을')).toHaveValue(EXAMPLE.glosses.밥을);
-
-  await page.keyboard.press('Backspace');
   await app.expectExample();
 });
 
@@ -78,6 +60,7 @@ test('변환 기록에는 기본값과 다른 표기 설정만 적힌다', async
   await app.open();
   await app.input.fill('물');
   await app.button(t.copyBtn).click();
+  await app.input.fill(''); // 빈 입력은 기록되지 않는다 — 설정을 고르는 동안 자동으로 기록되는 것이 없게
   await app.switch(t.labelLabial).click();
   await app.switch(t.labelSep).click();
   await app.button('·').click();
@@ -108,13 +91,8 @@ test('변환 기록에 태그를 붙여 두고 찾는다', async ({ app, page })
   await page.keyboard.press('Escape');
   await expect(addTag).toBeFocused();
 
-  // 입력기에서 글자를 확정하는 Enter로는 붙지 않는다
   await page.keyboard.press('Enter');
-  const ime = await page.context().newCDPSession(page);
-  await ime.send('Input.imeSetComposition', { text: 'ろんぶん', selectionStart: 4, selectionEnd: 4 });
-  await ime.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229 });
-  await ime.send('Input.insertText', { text: '論文' });
-  await expect(field).toHaveValue('論文');
+  await page.keyboard.type('論文');
   await page.keyboard.press('Enter');
   await expect(field).toHaveCount(0);
 

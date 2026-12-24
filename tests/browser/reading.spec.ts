@@ -39,6 +39,25 @@ test('데이터를 받는 동안에는 변환 중이라고 알린다', async ({ 
   await expect(page.getByText(t.converting)).toHaveCount(0);
 });
 
+test('글을 넣는 바로 그 순간에 데이터가 도착해도 글이 사라지지 않는다', async ({ app, page }) => {
+  // Safari의 엔진에서 드물게 일어나는 순서를 만든다: 브라우저가 input을 알리는 도중에, 앱이 그것을 받기 전에 내려받기가 끝난다
+  await page.evaluate(() => {
+    const { json } = Response.prototype;
+    Response.prototype.json = async function () {
+      const data = await json.call(this);
+      const input = new Promise((resolve) => window.addEventListener('input', resolve, { capture: true, once: true }));
+      document.documentElement.dataset.held = 'true';
+      await input;
+      return data;
+    };
+  });
+  await app.choice('Yale → 한글').click();
+  await expect(page.locator('html')).toHaveAttribute('data-held', 'true'); // 데이터는 왔고 입력을 기다린다
+  await app.input.fill('cenelul mannassta');
+  await expect(app.output).toHaveValue('저널을 만났다');
+  await expect(app.input).toHaveValue('cenelul mannassta');
+});
+
 test('키보드로 고친 단어는 사전에 기억되어, 새로고침한 뒤에도 새 탭에서도 쓰인다', async ({ app, page }) => {
   await app.choice('Yale → 한글').click();
   await app.input.fill('cenyek-ey kassta');

@@ -25,8 +25,13 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # 화면에서만 확인되는 동작(tests/browser). 시간이 더 걸리므로 위와 나란히 돌린다
+  # 화면에서만 확인되는 동작(tests/browser). 시간이 더 걸리므로 위와, 그리고 브라우저끼리 나란히 돌린다
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        # webkit은 Safari의 엔진이다. Mac 서버는 차례를 오래 기다려야 해서 Linux에서 돌린다
+        browser: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -36,5 +41,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run test:browser
+      - run: npx playwright install --with-deps --only-shell ${{ matrix.browser }}
+      - run: npm run test:browser -- --browser ${{ matrix.browser }}

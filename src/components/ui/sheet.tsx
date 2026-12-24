@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { XIcon } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, isImeKey } from '@/lib/utils';
 
 const Sheet = DialogPrimitive.Root;
 const SheetTrigger = DialogPrimitive.Trigger;
@@ -11,6 +11,7 @@ function SheetContent({
   className,
   children,
   side = 'right',
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { side?: 'right' | 'left' }) {
   // 열 때 포커스가 있던 곳(여는 버튼) — 닫으면 그리로 돌려보낸다. Radix는 SheetTrigger로 열었을 때만 돌려보내는데,
@@ -37,6 +38,11 @@ function SheetContent({
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           returnFocus.current?.focus();
+        }}
+        // 일본어 변환을 취소하는 Esc로는 닫지 않는다 — Radix는 조합 중인지 보지 않아 적던 글과 함께 닫혔다
+        onEscapeKeyDown={(e) => {
+          if (isImeKey(e)) e.preventDefault();
+          else onEscapeKeyDown?.(e);
         }}
         {...props}
       >

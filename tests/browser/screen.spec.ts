@@ -17,6 +17,7 @@ test('화면에 다른 언어의 글자가 섞이지 않는다', async ({ app })
   await app.open();
   await app.choice('Yale → 한글').click();
   await app.input.fill('mek-nun');
+  await expect(app.output).toHaveValue('먹는');
   await app.button(t.copyBtn).click();
   const tab = await app.newTab(); // 입력과 알림은 없고 변환 기록은 있는 화면
 
@@ -64,7 +65,7 @@ test.describe('휴대전화', () => {
 
     await app.word('민아가').tap();
     await expect(app.toast(t.copied)).toBeVisible();
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    const copied = await app.readClipboard();
     expect(copied.split('\n')[0]).toBe(line.replaceAll(' ', '\t'));
   });
 });

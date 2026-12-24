@@ -1,5 +1,5 @@
 // 브라우저 테스트가 함께 쓰는 것 — 앱을 열고, 화면에서 찾고, 클립보드와 파일을 다룬다
-import { expect, test as base, type BrowserContext, type Page } from 'playwright/test';
+import { expect, test as base, type BrowserContext, type Locator, type Page } from 'playwright/test';
 import messages from '../../src/i18n/messages.json' with { type: 'json' };
 
 export { expect };
@@ -113,31 +113,59 @@ export class App {
   }
 
   async setClipboard(text: string) {
-    await this.page.evaluate((text) => navigator.clipboard.writeText(text), text);
+    const pad = await this.pad();
+    await pad.evaluate((el: HTMLTextAreaElement, text) => {
+      el.value = text;
+      el.select();
+    }, text);
+    await pad.press('ControlOrMeta+c');
+  }
+
+  async readClipboard(): Promise<string> {
+    const pad = await this.pad();
+    await pad.fill('');
+    await pad.press('ControlOrMeta+v');
+    return pad.inputValue();
   }
 
   // 복사는 조금 뒤에 끝날 수 있어 그때까지 기다린다
   async expectClipboard(text: string) {
-    await expect.poll(() => this.page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+    await expect.poll(() => this.readClipboard()).toBe(text);
+  }
+
+  // 클립보드는 앱 밖의 빈 페이지에서 실제로 복사하고 붙여 넣어 다룬다. 권한을 미리 주지 않으므로 앱의 복사도
+  // 사람이 쓸 때와 같은 조건(무언가를 누른 직후에만 된다)에서 시험된다
+  private padField?: Promise<Locator>;
+
+  private pad(): Promise<Locator> {
+    this.padField ??= (async () => {
+      const page = await this.page.context().newPage();
+      await page.setContent('<textarea></textarea>');
+      return page.locator('textarea');
+    })();
+    return this.padField;
   }
 
   // URL 공유 버튼이 만든 링크
   async share(): Promise<string> {
-    await this.setClipboard('');
     await this.button(t.labelShare).click();
     await expect(this.toast(t.shareCopied)).toBeVisible();
-    return this.page.evaluate(() => navigator.clipboard.readText());
+    return this.readClipboard();
   }
 }
+
+const FONTS = /fonts\.(googleapis|gstatic)\.com/;
 
 // 글꼴은 네트워크에서 받지 않는다. 테스트가 끝나면 그동안 페이지 오류가 없었는지 본다
 async function watch(context: BrowserContext): Promise<() => void> {
   const errors: string[] = [];
   context.on('weberror', (e) => errors.push(e.error().stack ?? String(e.error())));
   context.on('console', (m) => {
-    if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text());
+    // 받지 못했다는 알림은 오류로 치지 않는다 — 글꼴이거나, 테스트가 일부러 막은 것이다
+    const isNetwork = m.text().startsWith('Failed to load resource') || FONTS.test(m.text());
+    if (m.type() === 'error' && !isNetwork) errors.push(m.text());
   });
-  await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+  await context.route(FONTS, (route) => route.abort());
   return () => expect(errors, '페이지 오류').toEqual([]);
 }
 
