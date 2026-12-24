@@ -6,8 +6,8 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  // prototypes/ = 초기 디자인 시안(HTML), public/ = 빌드 시 생성물, .claude/ = 로컬 작업 도구(워크트리 사본 포함)
-  globalIgnores(['dist/', 'public/', 'prototypes/', '.claude/']),
+  // public/ = 빌드 시 생성물, .claude/ = 로컬 작업 도구(워크트리 사본 포함)
+  globalIgnores(['dist/', 'public/', '.claude/']),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
