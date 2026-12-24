@@ -1,4 +1,4 @@
-// 푸터 — 하드코딩 유지 (설계 문서 §6). 라이선스 표기: 코드 MIT / 빈도 데이터 CC BY-SA 4.0(위키백과·FrequencyWords) / 서드파티 고지
+// 푸터 — 두 언어 모두 영어로 적는다. 라이선스 표기: 코드 MIT / 빈도 데이터 CC BY-SA 4.0(위키백과·FrequencyWords) / 서드파티 고지
 const linkClass =
   'rounded-sm underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 

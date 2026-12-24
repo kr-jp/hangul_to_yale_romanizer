@@ -1,4 +1,4 @@
-// 구분자 컨트롤 — 칩 6개 + maxLength=1 직접 입력 (설계 문서 §1, §4.12)
+// 구분자 컨트롤 — 칩 6개 + maxLength=1 직접 입력
 // 칩은 ToggleGroup 대신 버튼 사용: Radix ToggleGroup은 value=''(∅ 칩)를 비선택과 구분하지 못함
 import { useI18n } from '@/hooks/useI18n';
 import { Input } from './ui/input';

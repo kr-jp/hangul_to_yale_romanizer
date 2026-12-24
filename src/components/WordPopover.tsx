@@ -1,7 +1,7 @@
 // y2h 인터리니어 아랫줄의 어절 1개 — 클릭하면 후보 선택·직접 입력, 기억할 규칙의 미리보기와 범위 선택,
 // 사용자 사전 항목 삭제 (2026-10)
 // 표시: 틀리기 쉬운 어절은 점선 밑줄, 사전 항목이 쓰인 어절·예전 공유 URL의 선택은 실선 밑줄,
-// 그 밖의 어절은 마우스를 올렸을 때만 밑줄 — 밑줄이 없어도 눌러서 고칠 수 있다. 클릭이 행 복사로 버블되지 않게 막는다 (§4.4)
+// 그 밖의 어절은 마우스를 올렸을 때만 밑줄 — 밑줄이 없어도 눌러서 고칠 수 있다. 클릭이 행 복사로 버블되지 않게 막는다
 import { useId, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { ArrowRightIcon, CheckIcon, XIcon } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -194,7 +194,7 @@ function WordPopoverBody({
                   inputRef.current?.focus();
                 }}
                 className={cn(
-                  // H1 동일 원칙: 후보는 한글이므로 sans. 목록이 스크롤 영역이라 포커스는 안쪽 링
+                  // 후보는 한글이므로 sans. 목록이 스크롤 영역이라 포커스는 안쪽 링
                   // (강제 색상 모드의 윤곽도 포커스된 후보에만, 안쪽으로)
                   'flex h-8 w-full items-center gap-2 rounded-md px-2 text-left font-sans text-md text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:-outline-offset-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                   inInput && 'bg-secondary',

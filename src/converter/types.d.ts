@@ -1,4 +1,4 @@
-// 변환 엔진(JS 모듈) 타입 경계 선언 — 원본 .js 수정 금지 (설계 문서 §0)
+// 변환 엔진(JS 모듈)의 타입. 지금은 타입 검사에 쓰이지 않는다 — allowJs를 켜 두어 tsc가 .js를 직접 읽는다
 
 declare module '*/converter/h2y.js' {
   export function convert(text: string, opts?: { labial?: boolean; sep?: string }): string;

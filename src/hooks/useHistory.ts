@@ -1,4 +1,4 @@
-// 히스토리 훅 — lib/storage의 CRUD를 소비만 하고, revision state로 리렌더 (설계 문서 §1)
+// 히스토리 훅 — lib/storage의 CRUD를 소비만 하고, revision state로 리렌더
 // localStorage가 단일 진실원. 이 훅은 읽기 캐시 + 변경 후 revision 증가로 동기화한다
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -25,7 +25,7 @@ export function useHistory(): UseHistoryValue {
   const [revision, setRevision] = useState(0);
   const bump = useCallback(() => setRevision((r) => r + 1), []);
 
-  // 정렬: 핀 우선 → 최신순 (§4.8)
+  // 정렬: 핀 우선 → 최신순
   const items = useMemo(
     () => loadHistory().sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.id - a.id),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- revision은 localStorage를 다시 읽게 하는 신호

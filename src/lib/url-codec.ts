@@ -1,5 +1,4 @@
-// URL 공유 인코딩/디코딩 — 원본 dom.js의 b64Url* 구현을 바이트 단위로 동일 재현 (설계 문서 §3)
-// 기존에 공유된 URL이 새 버전에서도 그대로 열려야 한다
+// URL 공유 인코딩/디코딩 — 형식을 바꾸지 않는다. 이미 공유된 링크가 새 버전에서도 그대로 열려야 한다
 import { parseGlosses, parseTranslations } from './glosses.ts';
 import type { ShareState } from './types';
 
@@ -23,7 +22,7 @@ export function encodeShareState(s: ShareState): string {
 }
 
 // 공유 데이터 디코딩 — #s= (2026-11부터 만드는 링크), 없으면 ?s= (그 전에 공유된 링크).
-// 없거나 파싱 실패 시 null (실패는 console.warn — 원본 동작)
+// 없거나 파싱 실패 시 null (실패는 console.warn)
 export function decodeShareState(search: string, hash = ''): ShareState | null {
   const s = new URLSearchParams(hash.replace(/^#/, '')).get('s') || new URLSearchParams(search).get('s');
   if (!s) return null;

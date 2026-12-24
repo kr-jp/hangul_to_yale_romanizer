@@ -1,4 +1,4 @@
-// 인터리니어 패널 (설계 문서 §4.4)
+// 인터리니어 패널 — 예문마다 원문과 변환을 나란히 보여 준다
 // 머리 줄(섹션 제목 = 표시 스위치의 라벨, 글로스·번역 편집 스위치)은 늘 그린다 — 꺼도 다시 켤 스위치가 여기 있다.
 // 켜져 있으면 입력이 비어도 머리 줄 + 힌트를 표시한다.
 // 줄(splitLines)당 InterlinearBlock 1개 — y2h는 토큰별 후보 5개(사용자 사전 반영) + 예전 공유 URL의 override.
@@ -22,7 +22,7 @@ export interface InterlinearPanelProps {
   format: OutputFormat;
   numbered: number; // 첫 예문의 번호, 0이면 번호 없음
   wordOverrides: ReadonlyMap<string, string>;
-  // 글로스 (Stage 5 §2.4). glosses key = 줄 텍스트(trim) — Block에는 패딩 완료본·커링 콜백 전달
+  // glosses의 키는 줄 텍스트(trim) — Block에는 패딩 완료본·커링 콜백 전달
   glossEnabled: boolean;
   glosses: ReadonlyMap<string, string[]>;
   translations: ReadonlyMap<string, string>; // 키는 글로스와 같다
@@ -101,7 +101,7 @@ function InterlinearPanel({
             onCheckedChange={(v) => onOptionChange({ interlinear: v })}
           />
         </div>
-        {/* 글로스·번역 편집 스위치 — 양방향 표시, interlinear와 독립 (Stage 5 §2.1) */}
+        {/* 글로스·번역 편집 스위치 — 양방향 표시, interlinear와 독립 */}
         <div className="ml-auto flex items-center gap-2">
           <Switch
             id="optGloss"
@@ -119,7 +119,7 @@ function InterlinearPanel({
           {t(direction === 'y2h' ? 'hintInterlinearY2H' : 'hintInterlinear')}
         </p>
       )}
-      {/* 글로스 모드 안내 — hintInterlinear 대체 아님 (행 복사 안내는 여전히 유효, §3) */}
+      {/* 글로스 모드 안내 — hintInterlinear 대체 아님 (행 복사 안내는 여전히 유효) */}
       {visible && glossEnabled && (
         <p className="wrap-prose px-3 text-sm text-muted-foreground">{t('hintGloss')}</p>
       )}

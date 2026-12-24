@@ -230,7 +230,7 @@ export default function App() {
       state.glossEnabled ? Object.values(collectShareTranslations(lines, state.translations)).map(quoteTranslation) : [],
     );
 
-  // 메인 복사 버튼: plain + タブ区切り ON일 때만 칸을 탭으로 (§4.2, lib/clipboard toClipboardText)
+  // 메인 복사 버튼: plain + タブ区切り ON일 때만 칸을 탭으로 (lib/clipboard toClipboardText)
   const handleCopy = () => {
     if (blockWhilePending()) return;
     // 출력이 비면 복사하지 않는다 (다운로드와 같다 — 예전에는 빈 문자열을 복사하고 '복사 완료'를 띄웠다)
@@ -255,7 +255,7 @@ export default function App() {
       dict: usedDict(),
     });
 
-  // 결과 다운로드 (§4.5): 출력이 비면 noContent 토스트 후 중단
+  // 결과 다운로드: 출력이 비면 noContent 토스트 후 중단
   const handleDownload = () => {
     if (blockWhilePending()) return;
     if (!output) {
@@ -267,7 +267,7 @@ export default function App() {
     downloadText(output, `yale-${state.direction}-${timestamp()}.${info.ext}`, info.mime);
   };
 
-  // 백업 JSON (§4.6): 입력이 공백뿐이면 noContent 토스트 후 중단. 복원 기능은 없음
+  // 백업 JSON: 입력이 공백뿐이면 noContent 토스트 후 중단. 복원 기능은 없음
   const handleBackup = () => {
     if (blockWhilePending()) return;
     if (!state.input.trim()) {
@@ -296,7 +296,7 @@ export default function App() {
     downloadText(JSON.stringify(backup, null, 2), `yale-backup-${timestamp()}.json`, 'application/json');
   };
 
-  // URL 공유 (§3): 현재 상태로 URL 생성 → 클립보드 복사 → 토스트
+  // URL 공유: 현재 상태로 URL 생성 → 클립보드 복사 → 토스트
   const handleShare = () => {
     commitHistory();
     void copyText(buildShareUrl(captureShare())).then((ok) =>

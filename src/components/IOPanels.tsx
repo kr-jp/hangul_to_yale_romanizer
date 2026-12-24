@@ -1,6 +1,6 @@
-// 입출력 패널 — 높이 동기화 구조 (설계 문서 §5) + 출력 선택 자동복사 (§4.2) + 입력 파일 DnD (§4.7)
+// 입출력 패널 — 두 칸의 높이 맞추기, 출력 선택 자동복사, 입력 칸에 파일 놓기
 // 리사이즈 핸들은 래퍼 1곳뿐 → 두 패널 높이가 정의상 항상 동일.
-// 입력 측 선택 자동복사는 사용자 결정(2026-06-12)으로 제거 — 출력 측만 유지.
+// 선택 자동복사는 출력 칸에만 있다 (입력 칸의 것은 2026-06-12에 뺐다).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { readTextFile, type LoadedText } from '@/lib/text-file';
 import type { Direction, OutputFormat } from '@/lib/types';
 
-// 파일 DnD 업로드 상한 (원본 dom.js MAX_UPLOAD_BYTES)
+// 입력 칸에 놓을 수 있는 파일의 최대 크기
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 interface IOPanelsProps {
@@ -35,7 +35,7 @@ interface IOPanelsProps {
   outputAction?: ReactNode; // 출력 라벨 줄 오른쪽 끝 (예문의 시작 번호)
 }
 
-// keyup 자동복사 트리거: Shift 동반 / Arrow* (원본 dom.js와 동일)
+// keyup 자동복사 트리거: Shift 동반 / Arrow*
 function isSelectionKeyUp(e: React.KeyboardEvent): boolean {
   return e.shiftKey || (e.key || '').startsWith('Arrow');
 }
@@ -65,11 +65,11 @@ export default function IOPanels({
   outputAction,
 }: IOPanelsProps) {
   const { t } = useI18n();
-  // 원본과 동일하게 입력/출력 공용 타이머 1개 (10ms 디바운스)
+  // 출력 선택 자동복사의 타이머 (10ms 디바운스)
   const autoCopyTimer = useRef<number | undefined>(undefined);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const outputRef = useRef<HTMLTextAreaElement>(null);
-  // 파일 드래그오버 시각 피드백 (원본 .dragover 클래스 상당)
+  // 파일을 끌고 입력 칸 위에 있는 동안의 표시
   const [dragOver, setDragOver] = useState(false);
   // 파일을 읽는 동안 입력이 바뀌었을 수 있으므로 다 읽은 때의 것을 부른다
   const latestFileLoad = useRef(onFileLoad);
@@ -93,7 +93,7 @@ export default function IOPanels({
     };
   }, []);
 
-  // dragenter/dragover: 파일 드래그일 때만 preventDefault + 스타일 (원본 dom.js와 동일)
+  // dragenter/dragover: 파일 드래그일 때만 preventDefault + 스타일
   function handleDragOver(e: React.DragEvent<HTMLElement>) {
     if (!e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
@@ -193,7 +193,7 @@ export default function IOPanels({
               PANE_TEXTAREA,
               // 안내 문구의 줄바꿈 — 글이 들어오면 풀리므로 자료의 줄바꿈은 그대로다
               'placeholder-shown:wrap-prose',
-              // H1: 한글 텍스트에 mono를 쓰면 공백 폭이 비정상 — 방향별 폰트 분리 (h2y 입력=한글=sans)
+              // 한글 텍스트에 mono를 쓰면 공백 폭이 비정상 — 방향별 폰트 분리 (h2y 입력=한글=sans)
               isY2H ? 'font-mono' : 'font-sans',
             )}
           />
@@ -239,7 +239,7 @@ export default function IOPanels({
             aria-describedby={pending ? 'output-status' : undefined}
             className={cn(
               PANE_TEXTAREA,
-              // H1: h2y 출력=Yale=mono(탭 정렬 가치), y2h 출력=한글=sans
+              // h2y 출력=Yale=mono(탭 정렬 가치), y2h 출력=한글=sans
               isY2H ? 'font-sans' : 'font-mono',
             )}
             // Ctrl+C·복사 메뉴도 자동 복사와 같은 내용으로 — 맡겨 두면 방금 복사한 탭 구분을 공백 구분으로 덮어쓴다

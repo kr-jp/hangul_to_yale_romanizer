@@ -1,4 +1,4 @@
-// 헤더 — h1/sub 하드코딩 유지 (설계 문서 §6), 테마·언어는 내부 훅 사용 (§1)
+// 헤더 — 제목과 부제는 두 언어에서 같다. 테마와 언어는 훅에서 직접 읽는다
 // 한 줄 48px, 모든 폭에서 상단 고정. 변환 방향 세그먼트는 작업대 툴바에 있다
 import { ArrowLeftRightIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { Button } from './ui/button';

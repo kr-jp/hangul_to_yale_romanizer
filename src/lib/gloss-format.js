@@ -1,6 +1,6 @@
-// 글로스 행과 번역 행을 더한 출력 포맷터 (순수 함수) — 설계 문서 §2.3
+// 글로스 행과 번역 행을 더한 출력 포맷터 (순수 함수)
 // 글로스도 번역도 없는 모든 경로는 format.js에 위임(delegation)해 바이트 동일을 구조적으로 보장한다.
-// 2행 출력 로직을 재구현하지 않는다 — format.js는 import만 (불가침).
+// 2행 출력 로직을 재구현하지 않는다 — format.js의 것을 불러 쓴다.
 import { escapeLatex, escapeMarkdownCell, formatOutput, formatSingleExample } from '../converter/format.js';
 
 // examples에 글로스·번역 부착: lines[i]가 glosses의 키면 examples[i]에 gloss 배열, translations의 키면 translation.

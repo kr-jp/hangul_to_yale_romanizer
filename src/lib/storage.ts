@@ -1,5 +1,5 @@
-// localStorage 영속화 + 히스토리 CRUD — src/ui/state.js의 완전 이식 (설계 문서 §2.2)
-// 키·검증·직렬화 형식을 바이트 단위로 동일하게 유지한다 (기존 사용자 데이터 보호)
+// localStorage 영속화 + 히스토리 CRUD
+// 키와 저장 형식을 함부로 바꾸지 않는다 — 사용자가 이미 저장해 둔 데이터를 계속 읽어야 한다
 import { parseGlosses, parseTranslations } from './glosses.ts';
 import { splitLines } from './input-text.ts';
 import type { Direction, HistoryItem, HistoryOpts, Lang, OutputFormat, Theme } from './types';

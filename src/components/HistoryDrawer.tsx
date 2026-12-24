@@ -1,4 +1,4 @@
-// 히스토리 드로어 — dom.js renderHistory/renderTagFilter의 1:1 이식 (설계 문서 §4.8)
+// 히스토리 드로어 — 검색, 태그 필터, 항목 목록, 모두 삭제
 // 검색어·활성태그는 컴포넌트 로컬 state. Sheet(modal)로 내부 클릭 시 닫힘 버그를 구조적으로 차단
 // '모두 삭제'는 2단계 확인 (한 번 누르면 확인 문구로 바뀌고, 4초 안에 다시 눌러야 삭제)
 import { useEffect, useRef, useState } from 'react';
@@ -25,7 +25,7 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
   const [confirmClear, setConfirmClear] = useState(false);
   const confirmTimer = useRef<number | undefined>(undefined);
 
-  // 열 때마다 localStorage에서 다시 읽기 (디바운스 자동 기록분 반영 — 원본 openHist 시 renderHistory와 동일)
+  // 열 때마다 localStorage에서 다시 읽기 (디바운스 자동 기록분 반영)
   useEffect(() => {
     if (open) refresh();
     setConfirmClear(false);
@@ -33,7 +33,7 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
 
   useEffect(() => () => window.clearTimeout(confirmTimer.current), []);
 
-  // 검색 부분일치 + 태그 단일 필터 AND 결합 (§4.8)
+  // 검색 부분일치 + 태그 단일 필터 AND 결합
   const q = query.trim().toLowerCase();
   const filtered = items.filter((h) => {
     if (activeTag && !(h.tags || []).includes(activeTag)) return false;
@@ -41,7 +41,7 @@ export default function HistoryDrawer({ open, onOpenChange, onRestore }: History
     return true;
   });
 
-  // 모두 삭제: 첫 클릭은 확인 요청, 확인 상태에서 다시 누르면 히스토리 비우기 + 검색어·활성태그 리셋 (§4.8)
+  // 모두 삭제: 첫 클릭은 확인 요청, 확인 상태에서 다시 누르면 히스토리 비우기 + 검색어·활성태그 리셋
   const handleClear = () => {
     window.clearTimeout(confirmTimer.current);
     if (!confirmClear) {
