@@ -12,7 +12,7 @@ const gap = (word) => {
 };
 
 describe('틀리기 쉬운 어절', () => {
-  before(() => setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h }));
+  before(() => setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h, whole: data.a }));
   after(() => setFrequencyData({}));
 
   test('1·2위 후보의 점수 차가 작으면 붙는다 — 여러/열어, 적이/저기, 전역에/저녁에, 미나는/민아는', () => {

@@ -27,7 +27,7 @@ const whole = (key, value, remove = []) => ({ add: [{ scope: 'whole', key, value
 describe('고친 결과 → 사전 규칙 (빈도 데이터 주입)', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h, whole: data.a });
   });
   after(() => setFrequencyData({}));
 
@@ -123,7 +123,7 @@ describe('고친 결과 → 사전 규칙 (빈도 데이터 주입)', () => {
   });
 
   test('토큰의 구두점·앞뒤 하이픈까지 입력해도 떼어 낸다', () => {
-    assert.deepEqual(learnCorrection('kulemulo,', '그러므로,', opts()), segment('kulemulo', '그러므로'));
+    assert.deepEqual(learnCorrection('kulemulo,', '그럼으로,', opts()), segment('kulemulo', '그럼으로'));
     assert.deepEqual(learnCorrection('-ko', '-구', opts()), whole('ko', '구'));
   });
 

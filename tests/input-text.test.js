@@ -90,7 +90,7 @@ test('두 번 정리해도 같다', () => {
 describe('PDF에서 복사한 예문의 변환', () => {
   before(() => {
     const d = JSON.parse(readFileSync(new URL('../data/syllable-freq.json', import.meta.url), 'utf8'));
-    setFrequencyData({ syllable: d.u, bigram: d.b, word: d.w, piece: d.h });
+    setFrequencyData({ syllable: d.u, bigram: d.b, word: d.w, piece: d.h, whole: d.a });
   });
   after(() => setFrequencyData());
 

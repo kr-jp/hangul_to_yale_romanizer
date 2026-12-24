@@ -7,7 +7,7 @@ title: Hangul ↔ Yale Romanizer
 authors:
   - family-names: Seo
     given-names: Mincheol
-version: 2.0.0
+version: 3.0.0
 date-released: 2026-12-25
 url: https://hangul-yale-romanizer.netlify.app/
 repository-code: https://github.com/kr-jp/hangul_to_yale_romanizer

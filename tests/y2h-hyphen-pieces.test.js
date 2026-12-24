@@ -9,7 +9,7 @@ import { isUncertain, parseYaleWordCandidates, PLACES, reverseConvert, setFreque
 
 const data = JSON.parse(readFileSync(new URL('../data/syllable-freq.json', import.meta.url), 'utf8'));
 const following = JSON.parse(readFileSync(new URL('../src/data/following.json', import.meta.url), 'utf8'));
-const use = (piece) => setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece });
+const use = (piece) => setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece, whole: data.a });
 
 before(() => use(data.h));
 after(() => setFrequencyData({}));

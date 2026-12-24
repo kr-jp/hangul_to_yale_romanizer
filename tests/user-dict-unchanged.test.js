@@ -24,7 +24,7 @@ const applyUnchanged = (token, o) => planCorrection(token, describeToken(token, 
 describe('고치지 않고 적용하면 사전 변경 없음 (빈도 데이터 주입)', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h, whole: data.a });
   });
   after(() => setFrequencyData({}));
 

@@ -17,7 +17,7 @@ const read = (word, extra) => parseYaleWordCandidates(word, opts(extra))[0].hang
 
 before(() => {
   const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-  setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
+  setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h, whole: data.a });
 });
 after(() => setFrequencyData({}));
 
@@ -81,13 +81,13 @@ describe('후보와 사용자 사전', () => {
     }
   });
 
-  test('이으면 하이픈이 남지 않는 단어는 하이픈 없는 표기와 후보가 같다. 순위는 하이픈 쪽이 나을 수 있다 (무너져 / 문어져)', () => {
+  test('이으면 하이픈이 남지 않는 단어는 하이픈 없는 표기와 후보도 순위도 같다', () => {
     const readings = (word) => parseYaleWordCandidates(word, opts()).map((c) => c.hangul);
     for (const [split, standard] of [['mwunec-ye', 'mwunecye'], ['cikyew-un', 'cikyewun'], ['tuly-e', 'tulye']]) {
-      assert.deepEqual(readings(split).sort(), readings(standard).sort(), split);
+      assert.deepEqual(readings(split), readings(standard), split);
     }
     assert.equal(readings('mwunec-ye')[0], '무너져');
-    assert.equal(readings('mwunecye')[0], '문어져');
+    assert.equal(readings('cikyew-un')[0], '지겨운');
   });
 
   test('문장부호와 괄호가 붙은 토큰', () => {

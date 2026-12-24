@@ -104,7 +104,7 @@ describe('근거가 없으면 한국어로 본다', () => {
 describe('앱과 같은 순서로 변환 — 줄에서 번호를 찾아 옵션으로 넘긴다', () => {
   before(() => {
     const d = JSON.parse(readFileSync(new URL('../data/syllable-freq.json', import.meta.url), 'utf8'));
-    setFrequencyData({ syllable: d.u, bigram: d.b, word: d.w, piece: d.h });
+    setFrequencyData({ syllable: d.u, bigram: d.b, word: d.w, piece: d.h, whole: d.a });
   });
   after(() => setFrequencyData({}));
 

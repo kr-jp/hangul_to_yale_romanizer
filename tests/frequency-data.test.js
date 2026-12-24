@@ -39,8 +39,8 @@ test('받은 데이터를 엔진에 넣고, Worker에 넘길 값으로도 내준
   await loadFrequencyData();
   assert.equal(convert('yenge'), '영어');
   assert.match(requests[0], /\/data\/syllable-freq\.json$/);
-  const { u, b, w, h } = JSON.parse(JSON_TEXT);
-  assert.deepEqual(frequencyTables(), { syllable: u, bigram: b, word: w, piece: h });
+  const { u, b, w, a, h } = JSON.parse(JSON_TEXT);
+  assert.deepEqual(frequencyTables(), { syllable: u, bigram: b, word: w, piece: h, whole: a });
 });
 
 test('동시에 여러 번 불러도, 받은 뒤에 또 불러도 요청은 한 번', async () => {
@@ -60,7 +60,7 @@ describe('실패하면 거절하고 엔진에 아무것도 넣지 않으며, 다
     '빈 응답': () => ok(''),
     '도중에 끊긴 응답': () => ok(JSON_TEXT.slice(0, 500_000)),
     '형식이 다른 JSON': () => ok('{"error":"unavailable"}'),
-    '일부가 빈 JSON': () => ok('{"u":{"가":-1},"b":{"가나":-1},"w":{"가나":1},"h":{}}'),
+    '일부가 빈 JSON': () => ok('{"u":{"가":-1},"b":{"가나":-1},"w":{"가나":1},"a":{"1":"가나"},"h":{}}'),
   };
   for (const [name, failure] of Object.entries(failures)) {
     test(name, async () => {

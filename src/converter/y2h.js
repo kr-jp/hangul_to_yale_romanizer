@@ -32,7 +32,8 @@ const ALL_CODAS = new Set([...YALE_CODAS, ...Object.keys(YALE_DOUBLE_CODA)]);
 let syllableFreq = null;
 let bigramFreq = null;
 let wordFreq = null;
-let pieceMasks = null; // 하이픈 옆에서 먼저 읽을 조각 → 자리의 비트 (Map, 아래 "하이픈 옆 조각")
+let pieceMasks = null; // 하이픈 옆에서 먼저 읽을 조각 → 자리의 비트 (Map, 아래 "먼저 읽을 목록")
+let wholeMasks = null; // 나누지 않은 어절 가운데 먼저 읽을 것 → 1 또는 2 (Map, 위와 같은 곳)
 
 // run 단위 후보 캐시 — 같은 어절의 반복·타이핑 중 재계산을 피한다 (대량 입력 성능).
 // 결과가 빈도 데이터·옵션에 따라 달라지므로 키에 옵션을 넣고, 데이터 주입 시 비운다.
@@ -51,14 +52,18 @@ function cacheFor(dict) {
   return cache;
 }
 
-// UI 레이어가 fetch 후 호출. {syllable, bigram, word, piece} 형태로 주입. piece는 { 자리의 비트: '조각 조각 …' }
-export function setFrequencyData({ syllable = null, bigram = null, word = null, piece = null } = {}) {
+// '비트: 읽기 읽기 …'로 묶인 목록 → 읽기마다의 비트
+const masksOf = (list) => list && new Map(Object.entries(list).flatMap(
+  ([mask, readings]) => readings.split(' ').map((r) => [r, Number(mask)]),
+));
+
+// UI 레이어가 fetch 후 호출. {syllable, bigram, word, piece, whole} 형태로 주입
+export function setFrequencyData({ syllable = null, bigram = null, word = null, piece = null, whole = null } = {}) {
   syllableFreq = syllable;
   bigramFreq = bigram;
   wordFreq = word;
-  pieceMasks = piece && new Map(Object.entries(piece).flatMap(
-    ([mask, list]) => list.split(' ').map((p) => [p, Number(mask)]),
-  ));
+  pieceMasks = masksOf(piece);
+  wholeMasks = masksOf(whole);
   runCache.clear();
   dictCaches = new WeakMap();
 }
@@ -361,6 +366,8 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
     const pieces = label || forced?.length === (written.length + 1) / 2 ? written : splitCore(core, lead);
     const lastIdx = pieces.length - 1; // 짝수 인덱스 = 구간, 홀수 인덱스 = 경계 기호
     const hyphenated = HAS_MORPHEME_BOUNDARY.test(run);
+    // 하이픈이 음절 가운데에만 있으면(cikyew-un) 이은 뒤에는 하이픈 없는 어절과 같다
+    const whole = lastIdx === 0 && !lead.includes('-') && !tail.includes('-');
     if (forced && forced.length !== lastIdx / 2 + 1) {
       result = [{ hangul: lead + wordValue + tail, score: 0, parts: null, dict: true }];
     } else if (!forced && !lead && !tail && da && core === 'e') {
@@ -397,7 +404,7 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
               ? [{ hangul: forcedPart, score: 0, dict: true }]
               : foreign
                 ? [{ hangul: raw, score: 0 }]
-                : segmentCandidates(body, labial, pre || !hyphenated ? null : placeAt(pieces, i, tail));
+                : segmentCandidates(body, labial, pre ? null : whole ? WHOLE : hyphenated ? placeAt(pieces, i, tail) : null);
           const hyphenBefore = /[-=]/.test(sep);
           const preRaw = pre ? raw.slice(0, pre.length) : '';
           const preJamo = pre && preRaw === pre && !(i === 0 && db)
@@ -462,17 +469,19 @@ function rankRun(run, { labial = true, keepHyphens = false, dict = null } = {}, 
   return result;
 }
 
-// 모음을 포함한 구간의 후보 (빈도 데이터가 있으면 빔서치 top-K, 없으면 탐욕 파서 1개). place = 하이픈 옆 조각이면 그 자리
+// 모음을 포함한 구간의 후보 (빈도 데이터가 있으면 빔서치 top-K, 없으면 탐욕 파서 1개). place = 먼저 읽을 목록을 고르는 자리 (없으면 null)
 function segmentCandidates(seg, labial, place) {
   if (!syllableFreq || !bigramFreq) return [{ hangul: parseYaleWordGreedy(seg, { labial }), score: 0 }];
   const cands = disambiguateSegment(seg, labial, true);
-  return place === null || !pieceMasks ? cands : preferListed(cands, place);
+  return place === null ? cands : preferListed(cands, place);
 }
 
-// ===== 하이픈 옆 조각 =====
-// 음절과 단어의 빈도는 어절에서 센 것이라, 혼자 쓰이지 않는 어간(아프-, 무너지-)이나 어절 끝에 오지 않는 꼴이 밀린다.
-// 그래서 형태소로 나누어 세면 다른 읽기보다 훨씬 흔한 조각을 목록으로 두고(빈도 데이터의 h, data/README.md) 맨 앞에 놓는다.
-// 같은 철자라도 바로 뒤에 무엇이 오느냐로 읽기가 갈리므로 목록은 자리마다 따로다 — cwuki-ka 주기가 / cwuki-ko 죽이고
+// ===== 먼저 읽을 목록 =====
+// 음절과 짧은 단어의 빈도를 이어 붙인 점수로는 밀리지만, 실제로는 다른 읽기보다 훨씬 흔한 것을 맨 앞에 놓는다 (data/README.md)
+// - 나누지 않은 어절(빈도 데이터의 a): 안쪽의 짧은 단어 때문에 드문 읽기가 앞서는 일이 있다 (anipnita 안+입니다 / 아닙니다)
+// - 하이픈 옆 조각(빈도 데이터의 h): 빈도는 어절에서 센 것이라, 혼자 쓰이지 않는 어간(아프-, 무너지-)이나 어절 끝에 오지 않는 꼴이
+//   밀린다. 같은 철자라도 바로 뒤에 무엇이 오느냐로 읽기가 갈리므로 자리마다 따로다 — cwuki-ka 주기가 / cwuki-ko 죽이고
+const WHOLE = -1; // 어절 전체. 아래의 PLACES는 하이픈 옆 조각의 자리
 export const PLACES = ['other', 'end', 'coda', 'past', ...Object.keys(following)]; // 목록의 비트 순서
 const [OTHER, END, CODA, PAST] = PLACES.keys();
 // 뒤따르는 구간 → 자리. 'ka-'처럼 적은 것은 그 뒤에 더 이어질 때만 해당한다 (sala-ka-ss-ta 살아갔다 / sala-ka 사라가)
@@ -491,15 +500,14 @@ function placeAt(pieces, i, tail) {
   return (more ? PLACE_OF.get(`${next}-`) : undefined) ?? PLACE_OF.get(next) ?? OTHER;
 }
 
-// 목록에 있는 후보를 맨 앞으로 옮긴다. 위쪽 비트까지 있으면(다른 읽기가 거의 쓰이지 않는 조각) 점선 밑줄(isUncertain)이
+// 목록에 있는 후보를 맨 앞으로 옮긴다. 위쪽 비트까지 있으면(다른 읽기가 거의 쓰이지 않는 것) 점선 밑줄(isUncertain)이
 // 붙지 않을 만큼 점수를 벌린다
 function preferListed(cands, place) {
-  const first = 1 << place;
-  const sure = first << PLACES.length;
-  const i = cands.findIndex((c) => pieceMasks.get(c.hangul) & (first | sure));
+  const [masks, first, sure] = place === WHOLE ? [wholeMasks, 1, 2] : [pieceMasks, 1 << place, (1 << place) << PLACES.length];
+  const i = masks ? cands.findIndex((c) => masks.get(c.hangul) & (first | sure)) : -1;
   if (i < 0 || cands.length < 2) return cands;
   const rest = cands.filter((_, j) => j !== i);
-  const gap = pieceMasks.get(cands[i].hangul) & sure ? UNCERTAIN_GAP + 1 : 0.01;
+  const gap = masks.get(cands[i].hangul) & sure ? UNCERTAIN_GAP + 1 : 0.01;
   return [{ ...cands[i], score: Math.max(cands[i].score, rest[0].score + gap) }, ...rest];
 }
 

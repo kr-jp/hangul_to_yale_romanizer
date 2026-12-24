@@ -63,7 +63,7 @@ describe('공범주·지표 표기', () => {
 describe('사용자 사전 (빈도 데이터 주입)', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h, whole: data.a });
   });
   after(() => setFrequencyData({}));
 
@@ -121,7 +121,7 @@ describe('사용자 사전 (빈도 데이터 주입)', () => {
 describe('후보의 구간별 출력(parts)·사전 표시 (빈도 데이터 주입)', () => {
   before(() => {
     const data = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'syllable-freq.json'), 'utf8'));
-    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h });
+    setFrequencyData({ syllable: data.u, bigram: data.b, word: data.w, piece: data.h, whole: data.a });
   });
   after(() => setFrequencyData({}));
 
