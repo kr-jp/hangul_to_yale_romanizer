@@ -35,16 +35,15 @@ interface IOPanelsProps {
   outputAction?: ReactNode; // 출력 라벨 줄 오른쪽 끝 (예문의 시작 번호)
 }
 
-// keyup 자동복사 트리거: Shift 동반 / Arrow* / Cmd·Ctrl+A (원본 dom.js와 동일)
+// keyup 자동복사 트리거: Shift 동반 / Arrow* (원본 dom.js와 동일)
 function isSelectionKeyUp(e: React.KeyboardEvent): boolean {
-  const key = e.key || '';
-  return e.shiftKey || key.startsWith('Arrow') || (key.toLowerCase() === 'a' && (e.metaKey || e.ctrlKey));
+  return e.shiftKey || (e.key || '').startsWith('Arrow');
 }
 
-// Ctrl+Z(Mac은 Cmd+Z). 한글 자판에서는 key가 자모로 올 수 있어, 그때는 글쇠의 자리로 본다
-function isUndoKey(e: React.KeyboardEvent): boolean {
+// Ctrl(Mac은 Cmd)과 함께 누른 글자인가. 한글 자판에서는 key가 자모로 올 수 있어, 그때는 글쇠의 자리로 본다
+function isShortcut(e: React.KeyboardEvent, letter: 'a' | 'z'): boolean {
   if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return false;
-  return /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() === 'z' : e.code === 'KeyZ';
+  return /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() === letter : e.code === `Key${letter.toUpperCase()}`;
 }
 
 export default function IOPanels({
@@ -157,13 +156,14 @@ export default function IOPanels({
   return (
     // 리사이즈 핸들은 이 래퍼 1개에만 — 두 칸 높이 동기화의 구조적 보장.
     // overflow-hidden이라 이 안의 것은 1px도 밖으로 나가면 잘린다: 래퍼 반경 0, 라벨은 칸 안쪽, 포커스·드래그 표시는 안쪽 링
-    <div className="h-[360px] max-h-[70vh] min-h-[180px] resize-y overflow-hidden md:h-[256px]">
+    // Safari는 핸들을 안의 것보다 먼저 그린다 — 출력 칸의 면(bg-muted)은 래퍼에 칠하고 출력 칸은 비워 두어야 핸들이 보인다
+    <div className="h-[360px] max-h-[70vh] min-h-[180px] resize-y overflow-hidden bg-muted md:h-[256px]">
       <div className="grid h-full grid-cols-1 grid-rows-2 divide-y divide-border md:grid-cols-2 md:grid-rows-1 md:divide-x md:divide-y-0">
         {/* 드래그오버는 2px(잠깐 나타나는 '여기에 놓으세요' 신호) — 입력란에 포커스가 있어도 1px 포커스 선이 덮지 않게 둘 중 하나만.
             파일은 칸 어디에 놓아도 받는다 (라벨 줄 포함 — 링이 그려지는 범위와 같게).
             열려 있는 '입력 규칙' 팝오버 위에 놓아도 받는다 — 팝오버가 입력 칸을 거의 다 덮고, 그 이벤트도 이 칸으로 올라온다 */}
         <div
-          className={cn('flex min-h-0 flex-col', dragOver ? 'ring-2 ring-inset ring-ring' : PANE_FOCUS)}
+          className={cn('flex min-h-0 flex-col bg-background', dragOver ? 'ring-2 ring-inset ring-ring' : PANE_FOCUS)}
           onDragEnter={handleDragOver}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -185,7 +185,7 @@ export default function IOPanels({
             value={input}
             onChange={(e) => onInputChange(e.target.value, e.target.selectionEnd)}
             onKeyDown={(e) => {
-              if (isUndoKey(e) && onUndoFile()) e.preventDefault();
+              if (isShortcut(e, 'z') && onUndoFile()) e.preventDefault();
             }}
             placeholder={t(isY2H ? 'placeholderY2H' : 'placeholderH2Y')}
             spellCheck={false}
@@ -198,8 +198,8 @@ export default function IOPanels({
             )}
           />
         </div>
-        {/* 출력 칸은 읽기 전용 면(bg-muted) */}
-        <div className={cn('flex min-h-0 flex-col bg-muted', PANE_FOCUS)}>
+        {/* 출력 칸은 읽기 전용 면(래퍼의 bg-muted) */}
+        <div className={cn('flex min-h-0 flex-col', PANE_FOCUS)}>
           <div className="relative flex shrink-0 items-center px-3 pb-1 pt-2.5">
             <Label htmlFor="output" className={PANE_LABEL}>
               {t(isY2H ? 'labelOutputY2H' : 'labelOutput')}
@@ -252,6 +252,14 @@ export default function IOPanels({
             }}
             onMouseUp={(e) => autoCopySelected(e.currentTarget)}
             onTouchEnd={(e) => autoCopySelected(e.currentTarget)}
+            // 모두 고르기(Ctrl+A, Cmd+A)는 누를 때 복사한다 — 뗄 때는 알 수 없는 경우가 있다. Safari는 Cmd를 누르고 있는 동안
+            // A를 떼도 알리지 않고, Ctrl을 먼저 떼면 A를 뗄 때 Ctrl이 눌려 있지 않다.
+            // 브라우저는 누른 것을 알린 다음에야 고르므로 기다리지 않고 여기서 고른다
+            onKeyDown={(e) => {
+              if (!isShortcut(e, 'a') || e.repeat) return;
+              e.currentTarget.select();
+              autoCopySelected(e.currentTarget);
+            }}
             onKeyUp={(e) => {
               if (isSelectionKeyUp(e)) autoCopySelected(e.currentTarget);
             }}

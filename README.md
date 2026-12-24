@@ -66,12 +66,15 @@ node --test tests/*.test.js
 
 ### ブラウザテスト
 
-コピー・ファイルのドロップ・保存・共有リンクなど、画面でしか確かめられない動作は、公開するものと同じビルド結果を Chromium で開いて確認します（`tests/browser/`、[Playwright](https://playwright.dev/) を使用）。
+コピー・ファイルのドロップ・保存・共有リンクなど、画面でしか確かめられない動作は、公開するものと同じビルド結果をブラウザで開いて確認します（`tests/browser/`、[Playwright](https://playwright.dev/) を使用）。
 
 ```bash
-npx playwright install chromium  # 初回と Playwright を更新したとき
-npm run test:browser
+npx playwright install chromium firefox webkit  # 初回と Playwright を更新したとき
+npm run test:browser                            # Chromium
+npm run test:browser -- --browser all           # Chromium・Firefox・WebKit（Safari のエンジン）
 ```
+
+WebKit での確認は Safari そのものでの確認ではありません。日本語・韓国語の入力や Mac のキー操作に関わる変更は、実際の Safari でも確かめてください。
 
 ### 型チェック
 
@@ -85,7 +88,7 @@ npm run typecheck
 npm run lint
 ```
 
-GitHub へのプッシュとプルリクエストでは、リント・型チェック・テスト・ビルド・ブラウザテストを GitHub Actions（`.github/workflows/ci.yml`）で自動的に確認します。
+GitHub へのプッシュとプルリクエストでは、リント・型チェック・テスト・ビルド・ブラウザテスト（Chromium・Firefox・WebKit）を GitHub Actions（`.github/workflows/ci.yml`）で自動的に確認します。
 
 ---
 
