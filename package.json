@@ -1,6 +1,6 @@
 {
   "name": "hangul-yale-romanizer",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Hangul ↔ Yale Romanization tool for linguistic research",
   "type": "module",
   "private": true,

@@ -1,0 +1,15 @@
+# 인용 정보 — GitHub의 "Cite this repository"가 읽는다. 버전을 올릴 때 package.json, README의 '引用'과 함께 고친다
+# (어긋나면 tests/citation.test.js가 실패한다)
+cff-version: 1.2.0
+message: If you use this software in your research, please cite it using the metadata from this file.
+type: software
+title: Hangul ↔ Yale Romanizer
+authors:
+  - family-names: Seo
+    given-names: Mincheol
+version: 2.0.0
+date-released: 2026-12-25
+url: https://hangul-yale-romanizer.netlify.app/
+repository-code: https://github.com/kr-jp/hangul_to_yale_romanizer
+# 코드의 라이선스. 빈도 데이터는 CC BY-SA 4.0이지만, 여기에 둘을 적으면 '둘 중 하나'라는 뜻이 된다 (NOTICE.md)
+license: MIT
