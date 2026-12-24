@@ -5,8 +5,6 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
-    "allowJs": true,
-    "checkJs": false,
     "skipLibCheck": true,
     "jsx": "react-jsx",
     "strict": true,

@@ -9,10 +9,6 @@ export interface RefDrawerProps {
   onOpenChange(o: boolean): void;
 }
 
-// JSON 리터럴 타입에는 인덱스 시그니처가 없으므로 경계에서 Record 뷰로 감싼다
-const j2y: Record<string, string> = J2Y;
-const doubleCodaSplit: Record<string, string> = DOUBLE_CODA_SPLIT;
-
 type Entry = [string, string];
 
 interface Section {
@@ -25,13 +21,13 @@ export default function RefDrawer({ open, onOpenChange }: RefDrawerProps) {
 
   const sections = useMemo<Section[]>(() => {
     // 초성: ㅇ은 Yale 표기상 묵음 → ∅
-    const onsetEntries: Entry[] = CHOSEONG.map((j) => [j, j === 'ㅇ' ? '∅' : j2y[j] || '—']);
-    const nucleusEntries: Entry[] = JUNGSEONG.map((j) => [j, j2y[j] || '—']);
+    const onsetEntries: Entry[] = CHOSEONG.map((j) => [j, j === 'ㅇ' ? '∅' : J2Y[j] || '—']);
+    const nucleusEntries: Entry[] = JUNGSEONG.map((j) => [j, J2Y[j] || '—']);
     // 종성: [0]은 빈 종성 → filter(Boolean). 겹받침은 분해 자모의 Yale을 이어붙임 ('ㄳ'→'ks')
     const codaEntries: Entry[] = JONGSEONG.filter(Boolean).map((j) => {
-      const split = doubleCodaSplit[j];
-      if (split) return [j, Array.from(split).map((c) => j2y[c] || '?').join('')];
-      return [j, j2y[j] || '—'];
+      const split = DOUBLE_CODA_SPLIT[j];
+      if (split) return [j, Array.from(split).map((c) => J2Y[c] || '?').join('')];
+      return [j, J2Y[j] || '—'];
     });
     return [
       { title: 'refOnset', entries: onsetEntries },

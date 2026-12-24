@@ -10,9 +10,6 @@ export interface FrequencyTables {
   piece: Record<string, string>;
 }
 
-// 엔진(.js)의 형 추론은 기본값 null에서 인자를 null로 좁히므로 여기서 형을 밝힌다
-export const installTables = setFrequencyData as unknown as (tables: FrequencyTables) => void;
-
 let tables: FrequencyTables | null = null;
 let loading: Promise<void> | null = null;
 
@@ -24,7 +21,7 @@ export function loadFrequencyData(): Promise<void> {
   loading ??= download().then(
     (data) => {
       tables = data;
-      installTables(data);
+      setFrequencyData(data);
     },
     (err: unknown) => {
       loading = null;
